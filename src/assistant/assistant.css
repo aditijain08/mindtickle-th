@@ -225,3 +225,113 @@
   .suggestion { transition: none; }
   .suggestions li { animation: none; }
 }
+
+/* ---------- Coaching card ---------- */
+.coaching-card {
+  border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card);
+  box-shadow: var(--shadow-xs); overflow: hidden;
+  animation: assistant-card-in var(--duration-slow) var(--ease-out) both;
+}
+.coaching-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 0.875rem 1rem 0; }
+.coaching-title { margin: 0; font-size: 0.9375rem; font-weight: 600; }
+.coaching-period { margin: 0; font-size: 0.75rem; color: var(--text-secondary); }
+.coaching-summary { margin: 0.25rem 0 0; padding: 0 1rem 0.875rem; color: var(--tertiary-foreground); }
+
+.skill-rows { list-style: none; margin: 0; padding: 0; }
+.skill-row {
+  display: grid; gap: 0.5rem; padding: 0.875rem 1rem;
+  border-top: 1px solid var(--border);
+  animation: assistant-step-in var(--duration-slow) var(--ease-out) both;
+  animation-delay: calc(var(--i) * 90ms + 120ms);
+}
+.skill-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.skill-name { margin: 0; font-size: 0.875rem; font-weight: 500; }
+.skill-evidence { margin: 0; color: var(--tertiary-foreground); line-height: 1.5; }
+.skill-sources { display: flex; align-items: center; flex-wrap: wrap; gap: 0.375rem 0.5rem; }
+.skill-sources-label { font-size: 0.75rem; color: var(--text-secondary); }
+.source-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.375rem; }
+
+.coaching-next { padding: 0.75rem 1rem; background: var(--accent-muted); border-top: 1px solid color-mix(in oklch, var(--accent) 12%, transparent); }
+.coaching-next h4 { margin: 0 0 0.125rem; font-size: 0.75rem; font-weight: 600; color: var(--accent-muted-foreground); text-transform: uppercase; letter-spacing: 0.04em; }
+.coaching-next p { margin: 0; }
+
+/* ---------- Score meter ---------- */
+.score { display: flex; align-items: center; gap: 0.5rem; flex: none; }
+.score-track { position: relative; width: 4.5rem; height: 0.375rem; border-radius: var(--radius-full); background: var(--muted); overflow: hidden; }
+.score-fill {
+  position: absolute; inset: 0; border-radius: inherit; background: var(--score-color);
+  transform-origin: left center; transform: scaleX(var(--score));
+  animation: assistant-score-fill 700ms var(--ease-out) both; animation-delay: 240ms;
+}
+.score-value { font-variant-numeric: tabular-nums; font-size: 0.8125rem; }
+.score-value strong { font-weight: 600; }
+.score-value span { color: var(--text-secondary); }
+.score-tone {
+  min-width: 6.5rem; text-align: center;
+  padding: 0.0625rem 0.5rem; border-radius: var(--radius-full);
+  font-size: 0.6875rem; font-weight: 500;
+  background: var(--score-bg); color: var(--score-fg);
+}
+.score[data-tone="strong"] { --score-color: var(--success); --score-bg: var(--success-muted); --score-fg: var(--success-muted-foreground); }
+.score[data-tone="steady"] { --score-color: var(--info); --score-bg: var(--info-muted); --score-fg: var(--info-muted-foreground); }
+.score[data-tone="focus"]  { --score-color: var(--warning); --score-bg: var(--warning-muted); --score-fg: var(--warning-muted-foreground); }
+
+/* ---------- Source chip ---------- */
+.source-chip {
+  display: inline-flex; align-items: center; gap: 0.375rem;
+  padding: 0.1875rem 0.5rem 0.1875rem 0.375rem;
+  border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--secondary);
+  font-size: 0.75rem; line-height: 1.4; white-space: nowrap;
+  transition: background var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+}
+.source-chip svg { width: 11px; height: 11px; color: var(--accent); fill: currentColor; }
+.source-chip-account { font-weight: 500; }
+.source-chip-meta { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.source-chip:hover { background: var(--accent-muted); border-color: color-mix(in oklch, var(--accent) 25%, transparent); }
+
+/* ---------- Call moments ---------- */
+.call-moments { display: grid; gap: 0.625rem; animation: assistant-card-in var(--duration-slow) var(--ease-out) both; }
+.call-moments-title { margin: 0; font-size: 0.875rem; font-weight: 600; }
+.moment-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.moment {
+  display: grid; gap: 0.5rem; padding: 0.75rem 0.875rem;
+  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card);
+  animation: assistant-step-in var(--duration-slow) var(--ease-out) both;
+  animation-delay: calc(var(--i) * 90ms + 80ms);
+}
+.moment-quote { margin: 0; padding-left: 0.75rem; border-left: 2px solid var(--accent-muted); }
+.moment-quote p { margin: 0; line-height: 1.5; }
+.moment-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.moment-speaker { font-size: 0.75rem; color: var(--text-secondary); }
+
+/* ---------- Sources strip ---------- */
+.sources-strip { font-size: 0.8125rem; }
+.sources-strip summary {
+  display: inline-flex; align-items: center; gap: 0.375rem; cursor: pointer; list-style: none;
+  margin-left: -0.375rem; padding: 0.25rem 0.375rem; border-radius: var(--radius-md);
+}
+.sources-strip summary::-webkit-details-marker { display: none; }
+.sources-chevron { width: 14px; height: 14px; color: var(--text-secondary); transition: transform var(--duration-base) var(--ease-out); }
+.sources-strip[open] .sources-chevron { transform: rotate(180deg); }
+.sources-strip summary:hover { background: var(--muted); }
+.sources-count { font-weight: 500; }
+.sources-meta { color: var(--text-secondary); }
+.sources-strip ul { list-style: none; margin: 0.375rem 0 0; padding: 0 0 0 0.75rem; border-left: 1px solid var(--border); display: grid; gap: 0.125rem; }
+.sources-strip a { display: flex; justify-content: space-between; gap: 1rem; padding: 0.25rem 0.375rem; margin-left: -0.375rem; border-radius: var(--radius-sm); }
+.sources-strip a:hover { background: var(--muted); }
+.sources-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sources-detail { flex: none; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+
+@keyframes assistant-card-in { from { opacity: 0; transform: translateY(0.375rem); } }
+@keyframes assistant-score-fill { from { transform: scaleX(0); } }
+
+@media (max-width: 760px) {
+  .skill-head { flex-direction: column; align-items: flex-start; gap: 0.375rem; }
+  .score-tone { min-width: 0; }
+}
+
+/* Reduced motion: the card and its rows appear together, bars are drawn at their final width. */
+@media (prefers-reduced-motion: reduce) {
+  .coaching-card, .skill-row, .call-moments, .moment, .score-fill { animation: none; }
+  .source-chip, .sources-chevron { transition: none; }
+}

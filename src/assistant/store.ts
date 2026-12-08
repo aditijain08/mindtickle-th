@@ -109,7 +109,28 @@ function isTurn(value: unknown): boolean {
     && typeof t.startedAt === "number"
     && Array.isArray(t.steps) && t.steps.every((s) => !!s && typeof (s as { label?: unknown }).label === "string")
     && Array.isArray(t.suggestions) && t.suggestions.every((s) => typeof s === "string")
-    && !!askedOn && typeof askedOn.name === "string";
+    && !!askedOn && typeof askedOn.name === "string"
+    && (t.artifact === undefined || isArtifact(t.artifact));
+}
+
+function isSource(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const s = value as Record<string, unknown>;
+  return typeof s.callId === "string" && typeof s.callTitle === "string" && typeof s.date === "string" && typeof s.timestamp === "string";
+}
+
+function isArtifact(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const { kind, data } = value as { kind?: unknown; data?: Record<string, unknown> };
+  if (!data || typeof data !== "object") return false;
+  if (kind === "coaching-card") {
+    return Array.isArray(data.rows) && data.rows.every((row) =>
+      !!row && typeof row.skill === "string" && typeof row.score === "number" && Array.isArray(row.sources) && row.sources.every(isSource));
+  }
+  if (kind === "call-moments") {
+    return Array.isArray(data.moments) && data.moments.every((m) => isSource(m) && typeof m.quote === "string");
+  }
+  return false;
 }
 
 function safeLocalStorage(): Storage | null {

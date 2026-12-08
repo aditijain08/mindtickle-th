@@ -109,6 +109,20 @@ describe("store persistence", () => {
     expect(createAssistantStore(storage).getState()).toEqual(initialState);
   });
 
+  it("drops a saved turn whose artifact has the wrong shape", () => {
+    const storage = memoryStorage();
+    const turn = { id: "t", prompt: "Hi", askedOn: home, phase: "done", steps: [], text: "", suggestions: [], startedAt: 0 };
+    storage.setItem(STORAGE_KEY, JSON.stringify({
+      version: 1,
+      currentId: "ok",
+      conversations: [
+        { id: "ok", title: "Hi", updatedAt: 0, turns: [turn] },
+        { id: "bad", title: "Hi", updatedAt: 0, turns: [{ ...turn, artifact: { kind: "call-moments", data: {} } }] },
+      ],
+    }));
+    expect(createAssistantStore(storage).getState().conversations.map((c) => c.id)).toEqual(["ok"]);
+  });
+
   it("drops saved conversations with the wrong shape instead of crashing", () => {
     const storage = memoryStorage();
     storage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, conversations: [{ id: "a" }, null], currentId: "a" }));

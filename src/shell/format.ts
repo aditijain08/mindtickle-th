@@ -12,3 +12,8 @@ export const initials = (name: string) =>
     .join("")
     .slice(0, 2)
     .toUpperCase();
+
+const shortDateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+/** "2026-08-06" becomes "Aug 6". Same UTC reading as formatDate. */
+export const formatShortDate = (iso: string) => shortDateFormat.format(new Date(`${iso}T00:00:00Z`));

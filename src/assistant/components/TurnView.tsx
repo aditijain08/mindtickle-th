@@ -1,7 +1,11 @@
-import { useId } from "react";
+import { useId, useMemo } from "react";
+import { sourcesOf } from "../citations";
+import { isLive } from "../reducer";
 import { routeLabel } from "../routeLabel";
-import type { Turn } from "../types";
+import type { EvidenceSource, Turn } from "../types";
 import { AnswerText } from "./AnswerText";
+import { ArtifactView } from "./ArtifactView";
+import { SourcesStrip } from "./SourcesStrip";
 import { Suggestions } from "./Suggestions";
 import { ThinkingTrail } from "./ThinkingTrail";
 
@@ -10,12 +14,16 @@ type TurnViewProps = {
   /** Only the latest answer offers follow-ups; older ones would compete with it. */
   isLatest: boolean;
   onAsk: (prompt: string) => void;
+  /** A citation was opened: step through `moments` starting at `index`. */
+  onOpenSource: (turnId: string, moments: EvidenceSource[], index: number) => void;
 };
 
-/** One question and its answer. */
-export function TurnView({ turn, isLatest, onAsk }: TurnViewProps) {
+/** One question and its answer, in reading order: text, structured result, sources, follow-ups. */
+export function TurnView({ turn, isLatest, onAsk, onOpenSource }: TurnViewProps) {
   const promptId = useId();
   const askedOnPage = turn.askedOn.name !== "home";
+  const moments = useMemo(() => sourcesOf(turn.artifact), [turn.artifact]);
+  const openSource = (list: EvidenceSource[], index: number) => onOpenSource(turn.id, list, index);
 
   return (
     <article className="turn" aria-labelledby={promptId} data-phase={turn.phase}>
@@ -29,6 +37,10 @@ export function TurnView({ turn, isLatest, onAsk }: TurnViewProps) {
       <div className="turn-answer">
         <ThinkingTrail turn={turn} />
         <AnswerText text={turn.text} />
+        {turn.artifact ? <ArtifactView turnId={turn.id} artifact={turn.artifact} moments={moments} onOpenSource={openSource} /> : null}
+        {turn.artifact && !isLive(turn) ? (
+          <SourcesStrip artifact={turn.artifact} moments={moments} onOpenSource={openSource} />
+        ) : null}
         {turn.phase === "stopped" && turn.text ? <p className="turn-note">Stopped. The answer above is incomplete.</p> : null}
         {turn.phase === "failed" ? <p className="turn-note" data-tone="error">Something went wrong. Ask again to retry.</p> : null}
         {isLatest && turn.phase === "done" ? <Suggestions items={turn.suggestions} onAsk={onAsk} /> : null}

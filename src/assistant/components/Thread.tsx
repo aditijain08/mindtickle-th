@@ -1,18 +1,23 @@
 import { useLayoutEffect, useRef } from "react";
-import type { Turn } from "../types";
+import type { EvidenceSource, Turn } from "../types";
 import { TurnView } from "./TurnView";
 
 /** How close to the bottom counts as "following along". */
 const FOLLOW_THRESHOLD = 96;
 
-type ThreadProps = { turns: Turn[]; isOpen: boolean; onAsk: (prompt: string) => void };
+type ThreadProps = {
+  turns: Turn[];
+  isOpen: boolean;
+  onAsk: (prompt: string) => void;
+  onOpenSource: (turnId: string, moments: EvidenceSource[], index: number) => void;
+};
 
 /**
  * The scrolling list of turns. It follows a streaming answer only while Jordan
  * is already at the bottom, so scrolling up to reread is never interrupted.
  * Deliberately not role="log": that would be a live region and read every chunk.
  */
-export function Thread({ turns, isOpen, onAsk }: ThreadProps) {
+export function Thread({ turns, isOpen, onAsk, onOpenSource }: ThreadProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const isFollowing = useRef(true);
   const last = turns[turns.length - 1];
@@ -44,7 +49,7 @@ export function Thread({ turns, isOpen, onAsk }: ThreadProps) {
         isFollowing.current = element.scrollHeight - element.scrollTop - element.clientHeight < FOLLOW_THRESHOLD;
       }}
     >
-      {turns.map((turn) => <TurnView key={turn.id} turn={turn} isLatest={turn === last} onAsk={onAsk} />)}
+      {turns.map((turn) => <TurnView key={turn.id} turn={turn} isLatest={turn === last} onAsk={onAsk} onOpenSource={onOpenSource} />)}
     </div>
   );
 }

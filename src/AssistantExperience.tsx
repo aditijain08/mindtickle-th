@@ -6,6 +6,7 @@ import { SurfaceHeader } from "./assistant/components/SurfaceHeader";
 import { Thread } from "./assistant/components/Thread";
 import { ZeroState } from "./assistant/components/ZeroState";
 import { currentConversation, isLive } from "./assistant/reducer";
+import type { EvidenceSource } from "./assistant/types";
 import "./assistant/assistant.css";
 import type { Route } from "./shell/router";
 
@@ -42,6 +43,11 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     actions.setForm("collapsed");
     inputRef.current?.focus({ preventScroll: true });
     announce("Assistant closed. Your conversation is kept.");
+  }
+
+  // A citation link was followed (the link itself navigates). Remember which moments Jordan is checking.
+  function openSource(turnId: string, moments: EvidenceSource[], index: number) {
+    actions.openSource(turnId, moments, index);
   }
 
   function ask(prompt: string) {
@@ -111,7 +117,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
             }}
             onClose={collapse}
           />
-          {conversation ? <Thread turns={turns} isOpen={isOpen} onAsk={ask} /> : <ZeroState onAsk={ask} />}
+          {conversation ? <Thread turns={turns} isOpen={isOpen} onAsk={ask} onOpenSource={openSource} /> : <ZeroState onAsk={ask} />}
         </div>
       </section>
 
