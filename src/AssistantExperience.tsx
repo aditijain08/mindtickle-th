@@ -247,7 +247,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
   /**
    * Escape rule: one step per press, innermost first. Esc never deletes the conversation.
    * 1. an answer is streaming → stop it (any form)
-   *    (layers that handle Esc themselves close first: delete confirm, feedback form)
+   *    (layers that handle Esc themselves close first: delete confirm, feedback form, dictation)
    * 2. the conversations list or the call view → back to the conversation
    * 3. inline → collapse to the input
    * 4. panel → hand focus back to the page (the cited line, else the page heading);
@@ -288,7 +288,6 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
     announce("All conversations.");
   }
 
-  // Leave the list without choosing: back where Jordan was, on the button that opened the list.
   // Back from the list or the call view, landing on the control that leads there again.
   function backToThread() {
     const from = shownView;
