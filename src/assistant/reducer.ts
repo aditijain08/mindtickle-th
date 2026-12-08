@@ -1,6 +1,6 @@
 import type { StreamEvent } from "../../mock/types";
 import type { Route } from "../shell/router";
-import type { ActiveSource, AssistantState, Conversation, EvidenceSource, Form, Turn } from "./types";
+import type { ActiveSource, AssistantState, Conversation, EvidenceSource, Feedback, Form, Turn } from "./types";
 
 /** Active conversations, including the current one. Past this, the oldest moves to Archived. */
 export const MAX_CONVERSATIONS = 6;
@@ -24,6 +24,7 @@ export type Action =
   | { type: "archiveConversation"; id: string; now: number }
   | { type: "unarchiveConversation"; id: string; now: number }
   | { type: "deleteConversation"; id: string; now: number }
+  | { type: "setFeedback"; turnId: string; feedback: Feedback | null }
   | { type: "setForm"; form: Form }
   | { type: "openSource"; turnId: string; moments: EvidenceSource[]; index: number }
   | { type: "stepSource"; delta: 1 | -1 }
@@ -154,6 +155,15 @@ export function reducer(state: AssistantState, action: Action): AssistantState {
       const settled = action.id === state.currentId ? stopLive(state, action.now) : state;
       return leave(settled, action.id, settled.conversations.filter((conversation) => conversation.id !== action.id));
     }
+    case "setFeedback":
+      return updateTurn(state, action.turnId, (turn) => {
+        if (turn.phase !== "done") return turn; // only a finished answer can be rated (the UI offers it there only)
+        if (!action.feedback) {
+          const { feedback: _feedback, ...rest } = turn;
+          return rest;
+        }
+        return { ...turn, feedback: action.feedback };
+      });
     case "setForm":
       return state.form === action.form ? state : { ...state, form: action.form };
     case "openSource": {

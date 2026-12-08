@@ -12,7 +12,7 @@ import { SurfaceHeader } from "./assistant/components/SurfaceHeader";
 import { Thread } from "./assistant/components/Thread";
 import { ZeroState } from "./assistant/components/ZeroState";
 import { currentConversation, isLive } from "./assistant/reducer";
-import type { EvidenceSource, Form, SheetSize } from "./assistant/types";
+import type { EvidenceSource, Feedback, Form, SheetSize } from "./assistant/types";
 import { NARROW_QUERY, useMediaQuery } from "./assistant/usePrefersReducedMotion";
 import "./assistant/assistant.css";
 import { href, type Route } from "./shell/router";
@@ -229,6 +229,13 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
 
   const titleOf = (id: string) => conversations.find((candidate) => candidate.id === id)?.title ?? "conversation";
 
+  function giveFeedback(turnId: string, feedback: Feedback | null) {
+    if (!actions.setFeedback(turnId, feedback)) return;
+    if (!feedback) announce("Rating removed.");
+    else if (feedback.reasons?.length || feedback.note) announce("Feedback sent. Thank you.");
+    else announce(feedback.rating === "up" ? "Marked as a good answer. Thank you." : "Marked as a bad answer. Tell us what went wrong, or skip.");
+  }
+
   function shrinkSheet() {
     setSheetSize("half");
     announce("Assistant at half height.");
@@ -368,7 +375,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
           ) : (
             <>
               {isPanel ? <OnThisCall citations={callCitations} onOpen={openCitation} /> : null}
-              {conversation ? <Thread turns={turns} isOpen={isOpen} onAsk={ask} onOpenSource={openSource} /> : <ZeroState onAsk={ask} />}
+              {conversation ? <Thread turns={turns} isOpen={isOpen} onAsk={ask} onOpenSource={openSource} onFeedback={giveFeedback} /> : <ZeroState onAsk={ask} />}
             </>
           )}
         </div>

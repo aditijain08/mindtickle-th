@@ -1,5 +1,5 @@
 import { initialState, reducer, type Action } from "./reducer";
-import type { AssistantState, Conversation } from "./types";
+import { FEEDBACK_REASONS, type AssistantState, type Conversation } from "./types";
 
 export const STORAGE_KEY = "aria.assistant.v1";
 const SAVE_THROTTLE_MS = 500;
@@ -81,12 +81,26 @@ function load(storage: Storage | null): Pick<AssistantState, "conversations" | "
     if (!raw) return null;
     const saved = JSON.parse(raw) as Partial<Saved>;
     if (saved.version !== 1 || !Array.isArray(saved.conversations)) return null;
-    const conversations = saved.conversations.filter(isConversation);
+    const conversations = saved.conversations.map(dropBadFeedback).filter(isConversation);
     const currentId = conversations.some((c) => c.id === saved.currentId) ? saved.currentId ?? null : null;
     return { conversations, currentId };
   } catch {
     return null;
   }
+}
+
+/** A rating is optional extra: one that no longer fits the type is dropped, not the conversation around it. */
+function dropBadFeedback(value: unknown): unknown {
+  const c = value as { turns?: unknown } | null;
+  if (!c || typeof c !== "object" || !Array.isArray(c.turns)) return value;
+  return {
+    ...c,
+    turns: c.turns.map((turn) => {
+      if (!turn || typeof turn !== "object" || !("feedback" in turn) || isFeedback((turn as { feedback: unknown }).feedback)) return turn;
+      const { feedback: _feedback, ...rest } = turn as Record<string, unknown>;
+      return rest;
+    }),
+  };
 }
 
 function isConversation(value: unknown): value is Conversation {
@@ -109,6 +123,7 @@ const SAVE_NOW = new Set<Action["type"]>([
   "archiveConversation",
   "unarchiveConversation",
   "deleteConversation",
+  "setFeedback",
 ]);
 
 const PHASES = new Set(["thinking", "streaming", "done", "stopped", "failed"]);
@@ -126,7 +141,17 @@ function isTurn(value: unknown): boolean {
     && Array.isArray(t.steps) && t.steps.every((s) => !!s && typeof (s as { label?: unknown }).label === "string")
     && Array.isArray(t.suggestions) && t.suggestions.every((s) => typeof s === "string")
     && !!askedOn && typeof askedOn.name === "string"
-    && (t.artifact === undefined || isArtifact(t.artifact));
+    && (t.artifact === undefined || isArtifact(t.artifact))
+    && (t.feedback === undefined || isFeedback(t.feedback));
+}
+
+function isFeedback(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const f = value as Record<string, unknown>;
+  return (f.rating === "up" || f.rating === "down")
+    && typeof f.at === "number"
+    && (f.reasons === undefined || (Array.isArray(f.reasons) && f.reasons.every((r) => (FEEDBACK_REASONS as readonly unknown[]).includes(r))))
+    && (f.note === undefined || typeof f.note === "string");
 }
 
 function isSource(value: unknown): boolean {

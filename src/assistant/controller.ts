@@ -1,9 +1,9 @@
 import type { StreamEvent } from "../../mock/types";
 import type { Route } from "../shell/router";
-import { ask as defaultAsk, type AskOptions } from "./client";
+import { ask as defaultAsk, sendFeedback, type AskOptions } from "./client";
 import { liveTurn } from "./reducer";
 import type { AssistantStore } from "./store";
-import type { EvidenceSource, Form } from "./types";
+import type { EvidenceSource, Feedback, Form } from "./types";
 
 type AskFn = (prompt: string, options: AskOptions) => AsyncIterable<StreamEvent>;
 
@@ -79,6 +79,14 @@ export function createAssistantController(store: AssistantStore, askFn: AskFn = 
     deleteConversation(conversationId: string) {
       if (store.getState().currentId === conversationId) abortRunning();
       store.dispatch({ type: "deleteConversation", id: conversationId, now: now() });
+    },
+    /** Rate an answer (null clears it). Kept with the turn and sent to the backend. */
+    setFeedback(turnId: string, feedback: Feedback | null): boolean {
+      const before = store.getState();
+      store.dispatch({ type: "setFeedback", turnId, feedback });
+      if (store.getState() === before) return false; // not ratable (not finished): nothing saved, nothing sent
+      void sendFeedback(turnId, feedback).catch((error) => console.error("Feedback not sent", error));
+      return true;
     },
     setForm(form: Form) {
       store.dispatch({ type: "setForm", form });

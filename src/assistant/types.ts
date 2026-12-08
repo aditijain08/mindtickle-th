@@ -26,6 +26,13 @@ export type Artifact =
   | { kind: "coaching-card"; data: CoachingCard }
   | { kind: "call-moments"; data: CallMoments };
 
+/** Why an answer missed. Fixed choices, so they can be counted; `note` is free text. */
+export const FEEDBACK_REASONS = ["Not accurate", "Score seems off", "Missing context", "Not useful"] as const;
+export type FeedbackReason = (typeof FEEDBACK_REASONS)[number];
+
+/** Jordan's rating of one answer. Sent to the backend and kept with the turn. */
+export type Feedback = { rating: "up" | "down"; reasons?: FeedbackReason[]; note?: string; at: number };
+
 export type Turn = {
   id: string;
   prompt: string;
@@ -41,6 +48,7 @@ export type Turn = {
   /** When the first text delta arrived; the length of "the wait". */
   firstTextAt?: number;
   endedAt?: number;
+  feedback?: Feedback;
 };
 
 export type Conversation = {

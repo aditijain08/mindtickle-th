@@ -256,3 +256,32 @@ describe("archive and delete", () => {
     expect(state.conversations.map((c) => c.id)).toEqual(["a", "b"]);
   });
 });
+
+describe("feedback", () => {
+  it("rates only finished answers, and clears", () => {
+    let state = reducer(initialState, { type: "ask", conversationId: "c", turnId: "t1", prompt: "Hi", askedOn: home, now: 0 });
+    const whileLive = reducer(state, { type: "setFeedback", turnId: "t1", feedback: { rating: "up", at: 1 } });
+    expect(whileLive).toBe(state);
+    state = reducer(state, { type: "event", turnId: "t1", event: { type: "done" }, now: 2 });
+    state = reducer(state, { type: "setFeedback", turnId: "t1", feedback: { rating: "down", reasons: ["Score seems off"], at: 3 } });
+    expect(turns(state)[0].feedback).toMatchObject({ rating: "down", reasons: ["Score seems off"] });
+    state = reducer(state, { type: "setFeedback", turnId: "t1", feedback: null });
+    expect(turns(state)[0].feedback).toBeUndefined();
+  });
+
+  it("keeps feedback across a reload, and drops only a malformed rating", () => {
+    const storage = memoryStorage();
+    const store = createAssistantStore(storage);
+    store.dispatch({ type: "ask", conversationId: "c", turnId: "t1", prompt: "Hi", askedOn: home, now: 0 });
+    store.dispatch({ type: "event", turnId: "t1", event: { type: "done" }, now: 1 });
+    store.dispatch({ type: "setFeedback", turnId: "t1", feedback: { rating: "up", at: 2 } });
+    expect(turns(createAssistantStore(storage).getState())[0].feedback).toMatchObject({ rating: "up" });
+
+    const saved = JSON.parse(storage.getItem(STORAGE_KEY)!);
+    saved.conversations[0].turns[0].feedback = { rating: "meh" };
+    storage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    const reloaded = createAssistantStore(storage).getState();
+    expect(reloaded.conversations).toHaveLength(1);
+    expect(turns(reloaded)[0].feedback).toBeUndefined();
+  });
+});

@@ -1,7 +1,7 @@
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { Icons } from "../../icons";
 import { prefersReducedMotion, scrollBehavior } from "../usePrefersReducedMotion";
-import type { EvidenceSource, Turn } from "../types";
+import type { EvidenceSource, Feedback, Turn } from "../types";
 import type { Route } from "../../shell/router";
 import { whenLabel } from "../whenLabel";
 import { TurnView } from "./TurnView";
@@ -19,6 +19,7 @@ type ThreadProps = {
   isOpen: boolean;
   onAsk: (prompt: string, askedOn?: Route) => void;
   onOpenSource: (turnId: string, moments: EvidenceSource[], index: number) => void;
+  onFeedback: (turnId: string, feedback: Feedback | null) => void;
 };
 
 /**
@@ -29,7 +30,7 @@ type ThreadProps = {
  * runs past the bottom, a "More below" button says so.
  * Deliberately not role="log": that would be a live region and read every chunk.
  */
-export function Thread({ turns, isOpen, onAsk, onOpenSource }: ThreadProps) {
+export function Thread({ turns, isOpen, onAsk, onOpenSource, onFeedback }: ThreadProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const last = turns[turns.length - 1];
   const lastId = last?.id;
@@ -112,7 +113,7 @@ export function Thread({ turns, isOpen, onAsk, onOpenSource }: ThreadProps) {
                   <span>Picked up again · {whenLabel(turn.startedAt)}</span>
                 </p>
               ) : null}
-              <TurnView turn={turn} isLatest={turn === last} onAsk={onAsk} onOpenSource={onOpenSource} />
+              <TurnView turn={turn} isLatest={turn === last} onAsk={onAsk} onOpenSource={onOpenSource} onFeedback={onFeedback} />
             </Fragment>
           );
         })}

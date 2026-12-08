@@ -3,8 +3,9 @@ import { Icons } from "../../icons";
 import { sourcesOf } from "../citations";
 import { isLive } from "../reducer";
 import { routeLabel } from "../routeLabel";
-import type { EvidenceSource, Turn } from "../types";
+import type { EvidenceSource, Feedback, Turn } from "../types";
 import type { Route } from "../../shell/router";
+import { AnswerFeedback } from "./AnswerFeedback";
 import { AnswerText } from "./AnswerText";
 import { ArtifactView } from "./ArtifactView";
 import { SourcesStrip } from "./SourcesStrip";
@@ -19,10 +20,11 @@ type TurnViewProps = {
   onAsk: (prompt: string, askedOn?: Route) => void;
   /** A citation was opened: step through `moments` starting at `index`. */
   onOpenSource: (turnId: string, moments: EvidenceSource[], index: number) => void;
+  onFeedback: (turnId: string, feedback: Feedback | null) => void;
 };
 
 /** One question and its answer, in reading order: text, structured result, sources, follow-ups. */
-export function TurnView({ turn, isLatest, onAsk, onOpenSource }: TurnViewProps) {
+export function TurnView({ turn, isLatest, onAsk, onOpenSource, onFeedback }: TurnViewProps) {
   const promptId = useId();
   const askedOnPage = turn.askedOn.name !== "home";
   const moments = useMemo(() => sourcesOf(turn.artifact), [turn.artifact]);
@@ -51,6 +53,9 @@ export function TurnView({ turn, isLatest, onAsk, onOpenSource }: TurnViewProps)
             <Icons.retry data-icon="inline-start" aria-hidden="true" />
             Ask again
           </button>
+        ) : null}
+        {turn.phase === "done" ? (
+          <AnswerFeedback feedback={turn.feedback} onChange={(feedback) => onFeedback(turn.id, feedback)} />
         ) : null}
         {isLatest && turn.phase === "done" ? <Suggestions items={turn.suggestions} onAsk={onAsk} /> : null}
       </div>

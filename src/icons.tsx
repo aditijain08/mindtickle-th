@@ -1,4 +1,6 @@
 import {
+  ThumbsDown,
+  ThumbsUp,
   Archive,
   ArchiveRestore,
   Trash2,
@@ -33,6 +35,8 @@ import {
 } from "lucide-react";
 
 export const Icons = {
+  thumbsDown: ThumbsDown,
+  thumbsUp: ThumbsUp,
   archive: Archive,
   unarchive: ArchiveRestore,
   trash: Trash2,
