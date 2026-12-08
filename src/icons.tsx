@@ -1,4 +1,5 @@
 import {
+  AudioLines,
   ThumbsDown,
   ThumbsUp,
   Archive,
@@ -35,6 +36,7 @@ import {
 } from "lucide-react";
 
 export const Icons = {
+  listening: AudioLines,
   thumbsDown: ThumbsDown,
   thumbsUp: ThumbsUp,
   archive: Archive,

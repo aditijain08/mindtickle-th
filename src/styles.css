@@ -317,7 +317,6 @@ a.nav-item:hover { background: var(--muted); color: var(--foreground); }
 }
 .icon-button svg { width: 18px; height: 18px; }
 .icon-button:hover { background: var(--muted); color: var(--foreground); }
-.icon-button.optional-action:disabled { color: var(--text-secondary); background: transparent; cursor: default; }
 .icon-button.primary { background: var(--primary); color: var(--primary-foreground); width: 2.5rem; height: 2.5rem; }
 .icon-button.primary:hover { background: oklch(0.36 0.21 272.5); color: var(--primary-foreground); }
 

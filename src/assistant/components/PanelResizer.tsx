@@ -55,7 +55,7 @@ export function PanelResizer({ width, max, onResize, onCommit }: PanelResizerPro
   onCommitRef.current = onCommit;
 
   // Keys commit after a short pause, so holding an arrow saves once.
-  const commitTimer = useRef<number>();
+  const commitTimer = useRef<number | undefined>(undefined);
   const commitPending = useRef(false);
 
   // If the panel goes away mid-drag or mid-keys (e.g. the window snaps narrow), finish cleanly:

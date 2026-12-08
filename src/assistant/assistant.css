@@ -56,7 +56,7 @@
 .assistant-title:focus { outline: none; }
 .assistant-header .icon-button { width: 2rem; height: 2rem; }
 .assistant-header .icon-button svg { width: 16px; height: 16px; }
-.icon-button:disabled:not(.optional-action) { opacity: 0.4; cursor: default; background: transparent; }
+.icon-button:disabled { opacity: 0.4; cursor: default; background: transparent; }
 
 /* ---------- Thread ---------- */
 .assistant-thread {
@@ -680,3 +680,25 @@
 .panel-resizer:focus-visible::after { background: var(--ring); width: 3px; }
 :root[data-resizing-panel], :root[data-resizing-panel] * { cursor: col-resize !important; user-select: none; }
 @media (prefers-reduced-motion: reduce) { .panel-resizer::after { transition: none; } }
+
+/* ---------- Voice dictation ---------- */
+.assistant-composer { position: relative; }
+.voice-button { color: var(--text-secondary); }
+.voice-button:hover { color: var(--foreground); }
+.voice-button[aria-disabled="true"] { opacity: 0.5; cursor: help; }
+.voice-button[aria-pressed="true"] { color: var(--accent-foreground); background: var(--accent); }
+.voice-button[aria-pressed="true"] svg { animation: assistant-listening 1.1s var(--ease-in-out) infinite; }
+.assistant-composer[data-listening] { box-shadow: 0 0 0 2px color-mix(in oklch, var(--accent) 45%, transparent), var(--shadow-md); }
+.assistant-composer[data-listening] input::placeholder { color: var(--accent-muted-foreground); }
+.voice-note {
+  position: absolute; right: 0.5rem; bottom: calc(100% + 0.5rem); z-index: 3;
+  max-width: min(22rem, calc(100% - 1rem)); margin: 0; padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-lg); background: var(--foreground); color: var(--background);
+  font-size: 0.8125rem; line-height: 1.4; box-shadow: var(--shadow-md);
+  animation: assistant-fade var(--duration-base) var(--ease-out);
+}
+@keyframes assistant-listening { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.6); } }
+@media (prefers-reduced-motion: reduce) {
+  /* Listening is shown by the filled button, the ring and the placeholder, not by movement. */
+  .voice-button[aria-pressed="true"] svg, .voice-note { animation: none; }
+}

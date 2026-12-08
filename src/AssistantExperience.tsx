@@ -503,6 +503,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
         isLive={isAnswering}
         conversationTitle={conversation?.title}
         prefill={prefill}
+        onAnnounce={announce}
         placeholder={isOpen && shownView === "call" ? "Ask about this call" : undefined}
         onAsk={ask}
         onStop={() => {
