@@ -1,8 +1,10 @@
 import { useId, useMemo } from "react";
+import { Icons } from "../../icons";
 import { sourcesOf } from "../citations";
 import { isLive } from "../reducer";
 import { routeLabel } from "../routeLabel";
 import type { EvidenceSource, Turn } from "../types";
+import type { Route } from "../../shell/router";
 import { AnswerText } from "./AnswerText";
 import { ArtifactView } from "./ArtifactView";
 import { SourcesStrip } from "./SourcesStrip";
@@ -13,7 +15,8 @@ type TurnViewProps = {
   turn: Turn;
   /** Only the latest answer offers follow-ups; older ones would compete with it. */
   isLatest: boolean;
-  onAsk: (prompt: string) => void;
+  /** `askedOn` re-asks from the page of the original question ("Ask again"); default is the current page. */
+  onAsk: (prompt: string, askedOn?: Route) => void;
   /** A citation was opened: step through `moments` starting at `index`. */
   onOpenSource: (turnId: string, moments: EvidenceSource[], index: number) => void;
 };
@@ -42,7 +45,13 @@ export function TurnView({ turn, isLatest, onAsk, onOpenSource }: TurnViewProps)
           <SourcesStrip artifact={turn.artifact} moments={moments} onOpenSource={openSource} />
         ) : null}
         {turn.phase === "stopped" && turn.text ? <p className="turn-note">Stopped. The answer above is incomplete.</p> : null}
-        {turn.phase === "failed" ? <p className="turn-note" data-tone="error">Something went wrong. Ask again to retry.</p> : null}
+        {turn.phase === "failed" ? <p className="turn-note" data-tone="error">Something went wrong.</p> : null}
+        {isLatest && (turn.phase === "stopped" || turn.phase === "failed") ? (
+          <button className="retry" type="button" onClick={() => onAsk(turn.prompt, turn.askedOn)}>
+            <Icons.retry data-icon="inline-start" aria-hidden="true" />
+            Ask again
+          </button>
+        ) : null}
         {isLatest && turn.phase === "done" ? <Suggestions items={turn.suggestions} onAsk={onAsk} /> : null}
       </div>
     </article>

@@ -1,22 +1,29 @@
 import { Icons } from "../../icons";
-import type { Form } from "../types";
+import type { Conversation, Form } from "../types";
+import { HistoryMenu } from "./HistoryMenu";
 
 type SurfaceHeaderProps = {
   title: string;
   form: Form;
+  conversations: Conversation[];
+  currentId: string | null;
   canStartNew: boolean;
   onNewConversation: () => void;
+  onOpenConversation: (id: string) => void;
   /** Inline ⇄ panel. One button whose label flips, so focus stays on it when the form changes. */
   onToggleForm: () => void;
   onClose: () => void;
 };
 
-export function SurfaceHeader({ title, form, canStartNew, onNewConversation, onToggleForm, onClose }: SurfaceHeaderProps) {
+export function SurfaceHeader({
+  title, form, conversations, currentId, canStartNew, onNewConversation, onOpenConversation, onToggleForm, onClose,
+}: SurfaceHeaderProps) {
   const isPanel = form === "panel";
   return (
     <header className="assistant-header">
       <Icons.sparkles data-icon="inline-start" className="assistant-mark" aria-hidden="true" />
       <h2 className="assistant-title" id="assistant-title" tabIndex={-1}>{title}</h2>
+      <HistoryMenu conversations={conversations} currentId={currentId} canStartNew={canStartNew} onOpen={onOpenConversation} onNew={onNewConversation} />
       <button
         className="icon-button"
         type="button"

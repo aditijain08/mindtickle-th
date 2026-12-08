@@ -188,3 +188,14 @@ describe("citations", () => {
     expect(leadInTimestamps("c6", "nope")).toEqual([]);
   });
 });
+
+describe("whenLabel", () => {
+  it("says the time today, Yesterday, then the date", async () => {
+    const { whenLabel } = await import("./components/HistoryMenu");
+    const now = new Date(2026, 8, 4, 15, 0).getTime();
+    expect(whenLabel(new Date(2026, 8, 4, 9, 5).getTime(), now)).toBe("9:05 AM");
+    expect(whenLabel(new Date(2026, 8, 3, 18, 0).getTime(), now)).toBe("Yesterday");
+    expect(whenLabel(new Date(2026, 8, 1, 18, 0).getTime(), now)).toBe("Sep 1");
+    expect(whenLabel(new Date(2025, 11, 20, 18, 0).getTime(), now)).toBe("Dec 20, 2025");
+  });
+});

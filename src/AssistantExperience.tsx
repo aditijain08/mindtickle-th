@@ -35,6 +35,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
   const form = useAssistantState((state) => state.form);
   const activeSource = useAssistantState((state) => state.activeSource);
   const conversation = useAssistantState(currentConversation);
+  const conversations = useAssistantState((state) => state.conversations);
   const actions = useAssistantActions();
   const reveal = useRevealInAssistant();
   const isNarrow = useMediaQuery(NARROW_QUERY);
@@ -115,8 +116,8 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
     reveal(citation);
   }
 
-  function ask(prompt: string) {
-    void actions.ask(prompt, route);
+  function ask(prompt: string, askedOn: Route = route) {
+    void actions.ask(prompt, askedOn);
     // Focus rule: after asking, Jordan stays in the input to type a follow-up.
     inputRef.current?.focus({ preventScroll: true });
   }
@@ -151,7 +152,9 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
   useEffect(() => {
     if (form !== "inline" || conversation) return;
     const leave = (event: Event) => {
-      if (!rootRef.current?.contains(event.target as Node)) actions.setForm("collapsed");
+      const target = event.target as Element;
+      // The history menu is portalled out of the assistant but still belongs to it.
+      if (!rootRef.current?.contains(target) && !target.closest?.(".history-menu")) actions.setForm("collapsed");
     };
     document.addEventListener("pointerdown", leave);
     document.addEventListener("focusin", leave);
@@ -182,11 +185,21 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
           <SurfaceHeader
             title={conversation?.title ?? "AI Assistant"}
             form={form}
+            conversations={conversations}
+            currentId={conversation?.id ?? null}
             canStartNew={!!conversation}
             onNewConversation={() => {
               actions.newConversation();
               inputRef.current?.focus({ preventScroll: true });
               announce("New conversation.");
+            }}
+            onOpenConversation={(id) => {
+              const interrupted = isAnswering;
+              actions.openConversation(id);
+              // Focus rule: after switching, Jordan lands in the input, ready to continue that thread.
+              inputRef.current?.focus({ preventScroll: true });
+              const title = conversations.find((candidate) => candidate.id === id)?.title;
+              announce(`${interrupted ? "Stopped the answer in progress. " : ""}Opened conversation: ${title ?? "earlier conversation"}.`);
             }}
             onToggleForm={toggleForm}
             onClose={collapse}

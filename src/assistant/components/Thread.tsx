@@ -1,14 +1,24 @@
-import { useLayoutEffect, useRef } from "react";
+import { Fragment, useLayoutEffect, useRef } from "react";
 import type { EvidenceSource, Turn } from "../types";
+import type { Route } from "../../shell/router";
+import { whenLabel } from "./HistoryMenu";
 import { TurnView } from "./TurnView";
 
 /** How close to the bottom counts as "following along". */
 const FOLLOW_THRESHOLD = 96;
 
+/** A pause this long between questions reads as "came back later", and gets a divider. */
+const RESUME_GAP_MS = 30 * 60 * 1000;
+
+const startOfToday = () => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+};
+
 type ThreadProps = {
   turns: Turn[];
   isOpen: boolean;
-  onAsk: (prompt: string) => void;
+  onAsk: (prompt: string, askedOn?: Route) => void;
   onOpenSource: (turnId: string, moments: EvidenceSource[], index: number) => void;
 };
 
@@ -49,7 +59,27 @@ export function Thread({ turns, isOpen, onAsk, onOpenSource }: ThreadProps) {
         isFollowing.current = element.scrollHeight - element.scrollTop - element.clientHeight < FOLLOW_THRESHOLD;
       }}
     >
-      {turns.map((turn) => <TurnView key={turn.id} turn={turn} isLatest={turn === last} onAsk={onAsk} onOpenSource={onOpenSource} />)}
+      {turns.map((turn, index) => {
+        const previous = turns[index - 1];
+        const resumed = previous && turn.startedAt - (previous.endedAt ?? previous.startedAt) > RESUME_GAP_MS;
+        // A thread that began before today says when, so the first answer is read as dated.
+        const startedBeforeToday = !previous && turn.startedAt < startOfToday();
+        return (
+          <Fragment key={turn.id}>
+            {startedBeforeToday ? (
+              <p className="thread-divider">
+                <span>{whenLabel(turn.startedAt)}</span>
+              </p>
+            ) : null}
+            {resumed ? (
+              <p className="thread-divider">
+                <span>Picked up again · {whenLabel(turn.startedAt)}</span>
+              </p>
+            ) : null}
+            <TurnView turn={turn} isLatest={turn === last} onAsk={onAsk} onOpenSource={onOpenSource} />
+          </Fragment>
+        );
+      })}
     </div>
   );
 }
