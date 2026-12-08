@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   useAssistantActions,
@@ -15,6 +15,7 @@ import { ConversationList } from "./assistant/components/ConversationList";
 import { LiveRegion } from "./assistant/components/LiveRegion";
 import { MomentStepper } from "./assistant/components/MomentStepper";
 import { CallView } from "./assistant/components/CallView";
+import { clampPanelWidth, loadPanelWidth, maxPanelWidth, PanelResizer, savePanelWidth } from "./assistant/components/PanelResizer";
 import { findCall } from "../mock/calls";
 import { SurfaceHeader } from "./assistant/components/SurfaceHeader";
 import { Thread } from "./assistant/components/Thread";
@@ -146,6 +147,26 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
 
   // A page asked to show something in the conversation (a citation badge): switch to it.
   useRevealRequests(useCallback(() => setView("thread"), []));
+
+  // Panel width: Jordan's choice is kept as chosen (and remembered); what is shown is that choice
+  // within what the window and sidebar allow right now, so a narrow moment never loses it.
+  const isPanelShown = isPanel && !isNarrow;
+  const [preferredWidth, setPreferredWidth] = useState(loadPanelWidth);
+  const [panelMax, setPanelMax] = useState(() => maxPanelWidth());
+  useLayoutEffect(() => {
+    if (!isPanelShown) return;
+    const measure = () => setPanelMax(maxPanelWidth());
+    measure();
+    window.addEventListener("resize", measure);
+    const sidebar = document.querySelector(".sidebar");
+    const observer = sidebar ? new ResizeObserver(measure) : null;
+    if (sidebar) observer?.observe(sidebar);
+    return () => {
+      window.removeEventListener("resize", measure);
+      observer?.disconnect();
+    };
+  }, [isPanelShown]);
+  const panelWidth = clampPanelWidth(preferredWidth, panelMax);
 
   // The panel needs room. If the window narrows while it is open, float instead.
   useEffect(() => {
@@ -373,11 +394,15 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
       role={isModal ? "dialog" : undefined}
       aria-modal={isModal || undefined}
       aria-labelledby={isModal ? "assistant-title" : undefined}
+      style={isPanelShown ? ({ "--assistant-panel-w": `${panelWidth}px` } as CSSProperties) : undefined}
       onKeyDown={(event) => {
         trapTab(event);
         onKeyDown(event);
       }}
     >
+      {isPanelShown ? (
+        <PanelResizer width={panelWidth} max={panelMax} onResize={setPreferredWidth} onCommit={savePanelWidth} />
+      ) : null}
       {isModal
         ? createPortal(
             <div className="assistant-scrim" aria-hidden="true" onClick={shrinkSheet} />,

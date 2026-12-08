@@ -665,3 +665,18 @@
 /* Wraps the thread so it can stay mounted (hidden) behind the list and the call view. */
 .assistant-thread-slot { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .assistant-thread-slot[hidden] { display: none; }
+
+/* ---------- Panel resizer (left edge of the panel) ---------- */
+.panel-resizer {
+  position: absolute; z-index: 2; top: 0; bottom: 0; left: -5px; width: 10px;
+  cursor: col-resize; touch-action: none;
+}
+.panel-resizer::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px;
+  background: transparent; transition: background var(--duration-fast) var(--ease-out);
+}
+.panel-resizer:hover::after, :root[data-resizing-panel] .panel-resizer::after { background: color-mix(in oklch, var(--accent) 55%, transparent); }
+.panel-resizer:focus { outline: none; }
+.panel-resizer:focus-visible::after { background: var(--ring); width: 3px; }
+:root[data-resizing-panel], :root[data-resizing-panel] * { cursor: col-resize !important; user-select: none; }
+@media (prefers-reduced-motion: reduce) { .panel-resizer::after { transition: none; } }
