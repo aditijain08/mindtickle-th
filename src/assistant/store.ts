@@ -1,0 +1,105 @@
+import { initialState, reducer, type Action } from "./reducer";
+import type { AssistantState, Conversation } from "./types";
+
+export const STORAGE_KEY = "aria.assistant.v1";
+const SAVE_THROTTLE_MS = 500;
+
+type Saved = { version: 1; conversations: Conversation[]; currentId: string | null };
+
+export type AssistantStore = {
+  getState: () => AssistantState;
+  dispatch: (action: Action) => void;
+  subscribe: (listener: () => void) => () => void;
+  /** Write pending changes now (used on `done` and when the page hides). */
+  flush: () => void;
+};
+
+/**
+ * A tiny external store for useSyncExternalStore. It holds the whole assistant
+ * state, persists conversations to `storage`, and restores them on creation.
+ * Only conversations are saved: the assistant always comes back collapsed.
+ */
+export function createAssistantStore(storage: Storage | null = safeLocalStorage()): AssistantStore {
+  let state = initialState;
+  const listeners = new Set<() => void>();
+  let saveTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastSaved: Pick<AssistantState, "conversations" | "currentId"> | null = null;
+
+  const restored = load(storage);
+  if (restored) {
+    try {
+      state = reducer(state, { type: "hydrate", state: restored });
+      lastSaved = { conversations: state.conversations, currentId: state.currentId };
+    } catch {
+      state = initialState; // Saved data we cannot use must never break the app.
+    }
+  }
+
+  function save() {
+    saveTimer = null;
+    if (!storage) return;
+    if (lastSaved?.conversations === state.conversations && lastSaved.currentId === state.currentId) return;
+    lastSaved = { conversations: state.conversations, currentId: state.currentId };
+    const saved: Saved = { version: 1, ...lastSaved };
+    try {
+      storage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    } catch {
+      // Storage full or blocked: the conversation still works for this session.
+    }
+  }
+
+  return {
+    getState: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    dispatch(action) {
+      const next = reducer(state, action);
+      if (next === state) return;
+      state = next;
+      listeners.forEach((listener) => listener());
+      const finished = action.type === "event" && action.event.type === "done";
+      if (finished || action.type === "stop" || action.type === "newConversation" || action.type === "openConversation") {
+        if (saveTimer) clearTimeout(saveTimer);
+        save();
+      } else if (!saveTimer) {
+        saveTimer = setTimeout(save, SAVE_THROTTLE_MS);
+      }
+    },
+    flush() {
+      if (saveTimer) clearTimeout(saveTimer);
+      save();
+    },
+  };
+}
+
+function load(storage: Storage | null): Pick<AssistantState, "conversations" | "currentId"> | null {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as Partial<Saved>;
+    if (saved.version !== 1 || !Array.isArray(saved.conversations)) return null;
+    const conversations = saved.conversations.filter(isConversation);
+    const currentId = conversations.some((c) => c.id === saved.currentId) ? saved.currentId ?? null : null;
+    return { conversations, currentId };
+  } catch {
+    return null;
+  }
+}
+
+function isConversation(value: unknown): value is Conversation {
+  if (!value || typeof value !== "object") return false;
+  const c = value as Partial<Conversation>;
+  return typeof c.id === "string" && typeof c.title === "string" && Array.isArray(c.turns)
+    && c.turns.every((turn) => !!turn && typeof turn.id === "string" && typeof turn.phase === "string");
+}
+
+function safeLocalStorage(): Storage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}

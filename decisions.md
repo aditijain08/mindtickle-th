@@ -1,0 +1,242 @@
+# Assistant experience: plan and decisions
+
+Working plan for `src/AssistantExperience.tsx` and what it needs. The rules for Escape, focus, and reduced motion are fixed here first. Every component must follow them.
+
+## Priorities
+
+The brief requires detailed work on **area 4 (Page and answer together)**. The two other areas I'm taking in depth:
+
+- **Area 2, The wait.** A thinking trail that shows what the assistant is doing and can be stopped.
+- **Area 3, Checking a claim.** Every score cites call moments, and one click lands on the exact transcript line with the cited lines highlighted.
+
+Areas 1 (Entry and exit) and 5 (After the first answer) get less polish, but they must work. The conversation persists. Jordan can dismiss it, bring it back, and resume after a reload.
+
+## Flow
+
+1. **Collapsed.** The input sits at the bottom centre. If a conversation exists, the input shows "Continue: …".
+2. **Zero state.** Focusing an empty conversation shows the 3 prompts the demo can answer as chips.
+3. **Ask.** The input grows into a floating panel above it. The panel and the input are one object.
+4. **Thinking.** Each status event becomes a step with a ✓ and a timer. The "Reviewing 6 discovery calls" step can expand to list Marcus's 6 real calls from `CALLS`. When text arrives, the steps collapse to one line, "Reviewed 6 calls · 3.2s", which can be expanded again.
+5. **Answer.** In order: text chunks, then the coaching card (skill, score /5, evidence, source chips), then a **Sources** strip listing only the calls the answer cites, then suggested follow-ups.
+6. **Check a source.** A source chip opens `#/calls/:id?t=mm:ss`, and the conversation moves into the **side panel**. Cited lines in the transcript are marked "Cited for: <skill>".
+7. **Page and answer together.** While the call is open, Jordan keeps asking in the side panel. "Return to inline" moves the panel back into the floating panel.
+8. **Conversations.** The history menu offers "New conversation" and up to 5 past threads, each of which can be continued.
+
+We don't invent per-call findings. The UI shows only what the mock streams or what exists in `mock/calls.ts`.
+
+## Forms
+
+```
+collapsed ──submit / focus with a thread──▶ inline
+inline ──source click / "Open beside page"──▶ panel   (right grid column; page reflows)
+panel ──"Return to inline"──▶ inline
+inline | panel ──close / Esc──▶ collapsed             (conversation kept)
+≤ 760px: panel is replaced by a bottom sheet (≈40% / ≈90% heights)
+```
+
+## Escape rule
+
+Esc acts on the innermost thing first and does one step per press:
+
+1. **History menu open:** close it, and return focus to the menu button.
+2. **Stream running:** stop it (abort the signal). The turn keeps its partial text and is marked "Stopped". Focus stays where it was.
+3. **Inline form:** collapse to the input. The conversation is kept.
+4. **Panel form, focus inside the panel:** return focus to the page (the cited transcript line on a call, or the page heading). The panel stays open, because it sits next to the page rather than over it. A second Esc does nothing; the panel closes only from its Close button.
+5. **Mobile sheet:** step down from 90% to 40%, then collapse.
+
+Esc never deletes a conversation.
+
+## Focus rule
+
+- **Submit:** focus stays in the input so Jordan can type a follow-up. Status changes are announced; focus is never pulled into the panel mid-stream.
+- **Opening without a submit** (a click on the "Continue" input): focus goes to the input. The latest turn scrolls into view.
+- **Collapse** (Esc or Close): focus returns to the input.
+- **Source chip:** the call view focuses the cited transcript line (CallPage already does this). The panel opens without taking focus.
+- **Inline → panel or panel → inline**, triggered from the header: focus moves to the same toggle button in its new position, so Jordan stays oriented.
+- **Suggestion chip:** sends the prompt and moves focus to the input.
+- **History menu:** arrow keys move between items; Enter opens a thread and focuses the input; Tab and Esc close the menu.
+- **Mobile sheet:** a modal dialog. Focus is trapped inside it and returns to the input when it closes.
+- Every interactive element has a visible `:focus-visible` ring using `--ring`.
+
+## Announcements (one polite live region)
+
+Announced:
+- "Thinking"
+- each status label
+- "Answer ready, coaching card with 3 skills"
+- "Stopped"
+- "Moved to side panel" and "Returned to inline"
+
+Text chunks are not announced one by one. The finished answer is reachable as a labelled `article`.
+
+## Motion and `prefers-reduced-motion`
+
+Motion shows state and hierarchy only. It uses the existing tokens: `--duration-*`, `--ease-out`, `--ease-in-out`.
+
+| Moment | Default | Reduced motion |
+|---|---|---|
+| Input → floating panel | Panel grows up from the input (transform + clip-path, `--duration-panel`) | Panel appears in place with a 120 ms opacity fade; no size or position change |
+| Thinking | Active step has a soft shimmer; ✓ morphs in | Static "Thinking… step 2 of 3" with the counter; ✓ swaps instantly |
+| Steps collapse to a summary | Height collapse with `--ease-out` | Instant collapse; the summary line keeps its place so nothing jumps |
+| Text chunks | Each chunk fades in at 140 ms | Chunks appear instantly |
+| Coaching card | Rows stagger in; score bars fill | All rows appear together; bars are drawn at their final width |
+| Inline ↔ panel | FLIP slide toward the right edge while the page reflows | 120 ms crossfade between positions; the page reflows without animation |
+| Transcript citation highlight | Highlight pulses once on arrival | Static highlight plus a "Cited" label, so the meaning never depends on motion |
+| Scroll to the cited line | Smooth scroll | `behavior: "auto"` (CallPage already does this) |
+
+Reduced motion is implemented with a `@media (prefers-reduced-motion: reduce)` block in CSS. JavaScript checks it through one `usePrefersReducedMotion()` hook, used for scroll behaviour and FLIP. No animation carries information that isn't also shown statically.
+
+## Architecture
+
+Three layers. Each layer talks only to the one below it.
+
+```
+UI components        render state, raise intents (ask, stop, openSource…)
+      │  useAssistant()
+State (store)        one reducer: conversations, turns, form, active source
+      │  client.ask(prompt, signal)
+Data (client)        wraps mock/streamAnswer; owns the AbortController
+```
+
+### Files
+
+```
+src/assistant/
+  types.ts                  all shared types (below)
+  reducer.ts                pure reducer + selectors (currentConversation, liveTurn)
+  store.ts                  tiny external store (useSyncExternalStore) + localStorage persistence
+  controller.ts             intents (ask, stop, …); owns the AbortController for the running answer
+  client.ts                 the only file that imports streamAnswer
+  citations.ts              pure functions: artifact → cited calls, per-call highlights, moment list
+  AssistantProvider.tsx     context + hooks: useAssistantState(selector), useAssistantActions(), useCitationsFor(callId), useAssistantForm()
+  usePrefersReducedMotion.ts
+  useEscapeStack.ts         one document listener; layers register, top layer handles Esc
+  components/               UI, listed in the component map below
+src/AssistantExperience.tsx  entry the shell mounts; picks the form and renders the tree
+```
+
+### Types
+
+```ts
+type Form = "collapsed" | "inline" | "panel" | "sheet";
+type Phase = "thinking" | "streaming" | "done" | "stopped" | "failed";  // failed: backend error (never from the mock)
+
+type Step = { label: string; at: number };                // from status events
+type Artifact =
+  | { kind: "coaching-card"; data: CoachingCard }
+  | { kind: "call-moments"; data: CallMoments };
+
+type Turn = {
+  id: string;
+  prompt: string;
+  askedOn: Route;                // page Jordan was on, shown as the context chip
+  phase: Phase;
+  steps: Step[];
+  text: string;                  // text deltas joined
+  artifact?: Artifact;
+  suggestions: string[];
+  startedAt: number;
+  firstTextAt?: number;          // for "Reviewed 6 calls · 3.2s"
+  endedAt?: number;
+};
+
+type Conversation = { id: string; title: string; turns: Turn[]; updatedAt: number };
+
+type ActiveSource = { turnId: string; index: number; moments: EvidenceSource[] }; // the moment stepper
+
+type AssistantState = {
+  conversations: Conversation[];   // newest first, capped at 5 + current
+  currentId: string | null;
+  form: Form;
+  activeSource: ActiveSource | null;
+};
+```
+
+### State management
+
+- **One store, one reducer.** `store.ts` holds `AssistantState` and is read with `useSyncExternalStore`. There's no extra library. Context isn't used for the state itself, so a text delta re-renders only the components that select it.
+- **Actions:** `ask`, `status`, `text`, `artifact`, `suggestions`, `done`, `stop`, `newConversation`, `openConversation`, `setForm`, `openSource`, `stepSource`, `clearSource`, `hydrate`. The reducer is pure and tested with Vitest.
+- **Streaming loop.** `controller.ask(prompt, route)` aborts any running turn, dispatches `ask`, then runs `for await (event of client.ask(prompt, signal))` and dispatches one action per event. If the stream returns without `done`, it was aborted, so the turn becomes `stopped`.
+- **Persistence.** The store subscribes to itself and writes `conversations` and `currentId` to `localStorage` (key `aria.assistant.v1`), throttled to one write per 500 ms and flushed on `done`. On load, a turn still in `thinking` or `streaming` is rewritten to `stopped`, because the stream didn't survive the reload. `form` is not persisted: the assistant always starts collapsed, with "Continue: …" in the input.
+- **Local UI state stays local.** Menu open/closed, expanded thinking steps, and hover all use `useState` inside the component. Only state that two places need goes in the store: the panel and the transcript both need `activeSource`, and the shell needs `form`.
+- **Shell access.** `AssistantProvider` exposes `useCitationsFor(callId)` and `useAssistantForm()`. `App.tsx` reads `form` to open the panel column and compact the sidebar. `CallPage.tsx` reads citations to mark transcript rows. Neither imports the store directly.
+
+### Component map
+
+```
+AssistantExperience               picks Surface variant from form + viewport; mounts LiveRegion
+├─ Composer                       the input; always mounted so the panel grows out of it
+│   ├─ ContextChip                "Asking on: Brookfield · Ops walkthrough" (from route)
+│   └─ ZeroStatePrompts           the 3 demo prompts when the thread is empty
+├─ Surface  variant=inline|panel|sheet
+│   ├─ SurfaceHeader              title · HistoryMenu · New · Inline⇄Panel toggle · Close
+│   │   └─ HistoryMenu            menu button + listbox of past conversations
+│   ├─ MomentStepper              panel/sheet only, when activeSource is set: "Moment 2 of 3 ◀ ▶"
+│   ├─ OnThisCall                 panel only on a call page: rows/moments that cite this call
+│   └─ Thread                     scroll container (role="log")
+│       └─ TurnView  ×n           one question + answer (article)
+│           ├─ UserPrompt
+│           ├─ ThinkingTrail      steps → collapsed summary; expandable call list
+│           ├─ AnswerText
+│           ├─ ArtifactView       switches on artifact.kind
+│           │   ├─ CoachingCard
+│           │   │   └─ SkillRow ×n   ScoreMeter · evidence · SourceChip ×n
+│           │   └─ CallMoments
+│           │       └─ MomentItem ×n quote · speaker · SourceChip
+│           ├─ SourcesStrip       unique cited calls
+│           ├─ Suggestions        follow-up chips (latest turn only)
+│           └─ StopButton         while phase is thinking/streaming
+└─ LiveRegion                     single polite region for announcements
+
+Shell side (reads AssistantProvider):
+  App.tsx       grid column for Surface variant=panel; auto-compact sidebar below 1280px
+  CallPage.tsx  CitationBadge on cited transcript rows; "N moments cited" in header
+```
+
+### Responsibilities and contracts
+
+| Component | Props / reads | Owns | Raises | A11y |
+|---|---|---|---|---|
+| `AssistantExperience` | `route`, `navigate`, `form` | which variant renders | `setForm` on viewport change | — |
+| `Composer` | current conversation, phase | draft text | `ask`, `setForm("inline")` | labelled input; Enter sends, Esc per Escape rule |
+| `Surface` | `variant` | FLIP/enter animation | `setForm` | inline: `role="region"`; panel: `<aside aria-label="Assistant">`; sheet: `role="dialog" aria-modal` |
+| `SurfaceHeader` | form, conversation title | — | `newConversation`, `setForm`, close | heading receives focus on form change |
+| `HistoryMenu` | conversations | open state | `openConversation` | menu button pattern, arrow keys |
+| `Thread` | turns | scroll anchoring | — | `role="log"`, not live (LiveRegion handles announcements) |
+| `ThinkingTrail` | `steps`, `phase`, timing | expanded state | — | `<details>`-like disclosure; steps as a list |
+| `AnswerText` | `text`, `phase` | chunk fade-in | — | not announced per chunk |
+| `CoachingCard` | `CoachingCard` | — | — | `<section>` with heading; rows as a list |
+| `ScoreMeter` | `score`, max 5 | — | — | `role="meter"`, `aria-valuenow`, visible "4.1 / 5" |
+| `SourceChip` | `EvidenceSource`, sibling sources | — | `openSource` (navigate + panel) | link with full label: "Northgate, Aug 13, 27:05" |
+| `MomentStepper` | `activeSource` | — | `stepSource(±1)`, `clearSource` | buttons with labels; announces the new moment |
+| `OnThisCall` | `useCitationsFor(route.id)` | — | `openSource` | section with heading |
+| `Suggestions` | `suggestions` | — | `ask` | button list |
+| `LiveRegion` | store subscription | message queue | — | `aria-live="polite"` |
+| `CitationBadge` (shell) | citation for row | — | scroll panel to the matching row | button: "Cited for Stakeholder discovery, show in assistant" |
+
+### Rules that keep it extensible
+
+- **New artifact kind:** add it to `Artifact` and add a case to `ArtifactView`. TypeScript's exhaustive `switch` flags every place that's missing it.
+- **Real backend:** replace the body of `client.ask`. Nothing else imports `streamAnswer`.
+- **New form:** add it to `Form`, add a `Surface` variant, and add a row to the Escape and focus tables above.
+- **Escape** goes through `useEscapeStack`. Each open layer (menu, stream, surface) registers itself, and only the top layer handles the key. No component adds its own `keydown` listener for Esc.
+- **Motion** is in CSS and keyed off `data-form` and `data-phase` attributes. Components don't hold animation timings; `usePrefersReducedMotion` is used only where JS has to decide (scroll, FLIP).
+
+**Shell changes (kept small):**
+- `App.tsx`: the grid's third column, already marked as the layout seam, holds the side panel. Wrap the tree in `AssistantProvider`.
+- `CallPage.tsx`: renders `CitationBadge` on cited transcript rows and "N moments cited by Assistant" in the header.
+
+## Build order
+
+1. Types, store, client, and tests for the reducer and persistence
+2. Composer, inline panel, thinking trail, text, stop, plus the Escape and focus rules above
+3. Coaching card, source chips, call moments, suggestions
+4. Panel form, App seam, return to inline, MomentStepper, OnThisCall, CitationBadge on CallPage
+5. History menu, new conversation, resume after reload
+6. Mobile sheet, reduced-motion pass, live-region pass, final write-up
+
+## To fill in at the end
+
+- One design or motion decision I'm proud of
+- What I threw away (one direction with a screenshot; one AI output I rejected or redirected)
+- The first thing I'd improve next
