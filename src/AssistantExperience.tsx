@@ -1,6 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { useAssistantActions, useAssistantState, useCitationsFor, useRevealInAssistant } from "./assistant/AssistantProvider";
+import {
+  useAssistantActions,
+  useAssistantState,
+  useCitationsFor,
+  useDraftRequests,
+  useRevealInAssistant,
+  type DraftRequest,
+} from "./assistant/AssistantProvider";
 import { sourcesOf, type Citation } from "./assistant/citations";
 import { indexOfSource } from "./assistant/components/ArtifactView";
 import { Composer } from "./assistant/components/Composer";
@@ -12,7 +19,7 @@ import { SurfaceHeader } from "./assistant/components/SurfaceHeader";
 import { Thread } from "./assistant/components/Thread";
 import { ZeroState } from "./assistant/components/ZeroState";
 import { currentConversation, isLive } from "./assistant/reducer";
-import type { EvidenceSource, Feedback, Form, SheetSize } from "./assistant/types";
+import type { Conversation, EvidenceSource, Feedback, Form, SheetSize } from "./assistant/types";
 import { NARROW_QUERY, useMediaQuery } from "./assistant/usePrefersReducedMotion";
 import "./assistant/assistant.css";
 import { href, type Route } from "./shell/router";
@@ -63,6 +70,33 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
   const isAnswering = lastTurn ? isLive(lastTurn) : false;
 
   const announce = (message: string) => setAnnouncement({ message, key: Date.now() });
+
+  // "Ask about this" from a page: open (keeping the current form and conversation) with the question typed in.
+  const [prefill, setPrefill] = useState<DraftRequest>();
+  const formRef = useRef(form);
+  formRef.current = form;
+  const onDraftRequest = useCallback(
+    (draft: DraftRequest) => {
+      if (formRef.current === "collapsed") actions.setForm("inline");
+      setView("thread");
+      const input = inputRef.current;
+      // Never overwrite a question Jordan is still typing.
+      const typing = !!input?.value.trim();
+      if (!typing) setPrefill(draft);
+      requestAnimationFrame(() => {
+        input?.focus({ preventScroll: true });
+        input?.setSelectionRange(input.value.length, input.value.length);
+      });
+      setAnnouncement({
+        message: typing
+          ? `You have an unsent question in the assistant, so it was kept. Clear it to ask: ${draft.prompt}.`
+          : `Question ready in the assistant: ${draft.prompt}. Press Enter to ask.`,
+        key: Date.now(),
+      });
+    },
+    [actions],
+  );
+  useDraftRequests(onDraftRequest);
 
   // Tell the page a sheet is open (and how tall), so it can leave room for it and land cited lines above it.
   useLayoutEffect(() => {
@@ -375,7 +409,14 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
           ) : (
             <>
               {isPanel ? <OnThisCall citations={callCitations} onOpen={openCitation} /> : null}
-              {conversation ? <Thread turns={turns} isOpen={isOpen} onAsk={ask} onOpenSource={openSource} onFeedback={giveFeedback} /> : <ZeroState onAsk={ask} />}
+              {conversation ? <Thread turns={turns} isOpen={isOpen} onAsk={ask} onOpenSource={openSource} onFeedback={giveFeedback} /> : (
+                <ZeroState
+                  route={route}
+                  recent={mostRecentActive(conversations)}
+                  onAsk={ask}
+                  onContinue={openConversation}
+                />
+              )}
             </>
           )}
         </div>
@@ -386,6 +427,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
         isOpen={isOpen}
         isLive={isAnswering}
         conversationTitle={conversation?.title}
+        prefill={prefill}
         onAsk={ask}
         onStop={() => {
           actions.stop();
@@ -403,6 +445,13 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
       <LiveRegion turn={lastTurn} extra={announcement} />
     </div>
   );
+}
+
+/** The active conversation Jordan touched last (list order can differ: a restored one moves to the top). */
+function mostRecentActive(conversations: Conversation[]): Conversation | undefined {
+  return conversations
+    .filter((candidate) => candidate.archivedAt === undefined)
+    .reduce<Conversation | undefined>((latest, candidate) => (!latest || candidate.updatedAt > latest.updatedAt ? candidate : latest), undefined);
 }
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"]';

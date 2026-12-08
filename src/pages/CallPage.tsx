@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { findCall } from "../../mock/calls";
+import { PAGE_PROMPTS } from "../../mock/pageAnswers";
+import { AskHint } from "../assistant/components/AskHint";
 import { useCitationsFor, useRevealInAssistant } from "../assistant/AssistantProvider";
 import { citationKey, leadInTimestamps, type Citation } from "../assistant/citations";
 import { Icons } from "../icons";
@@ -90,6 +92,7 @@ export function CallPage({ id, t }: CallPageProps) {
             {citedLines} {citedLines === 1 ? "line" : "lines"} cited by the assistant
           </a>
         ) : null}
+        <AskHint prompt={PAGE_PROMPTS.summary} label="Summarise this call" />
       </p>
 
       <div className="content">

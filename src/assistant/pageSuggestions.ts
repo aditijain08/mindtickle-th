@@ -1,0 +1,26 @@
+import { findCall } from "../../mock/calls";
+import { PAGE_PROMPTS } from "../../mock/pageAnswers";
+import { PROMPTS } from "../../mock/streamAnswer";
+import type { Route } from "../shell/router";
+
+/** What the assistant offers before the first question, for the page Jordan is on. Every prompt has an answer. */
+export function startersFor(route: Route): { lead: string; prompts: string[] } {
+  switch (route.name) {
+    case "call": {
+      const call = findCall(route.id);
+      if (!call) break;
+      return {
+        lead: `Ask about this call, ${call.title}, or about Marcus's quarter.`,
+        prompts: [PAGE_PROMPTS.summary, PAGE_PROMPTS.ending, PROMPTS.overview],
+      };
+    }
+    case "calls":
+      return {
+        lead: "Ask about Marcus's discovery calls this quarter.",
+        prompts: [PAGE_PROMPTS.triage, PROMPTS.stakeholders, PROMPTS.overview],
+      };
+    case "home":
+      break;
+  }
+  return { lead: "Ask about Marcus Bell's discovery calls this quarter.", prompts: Object.values(PROMPTS) };
+}

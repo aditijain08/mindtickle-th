@@ -10,6 +10,8 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { AssistantExperience } from "./AssistantExperience";
+import { PROMPTS } from "../mock/streamAnswer";
+import { AskHint } from "./assistant/components/AskHint";
 import { useAssistantForm } from "./assistant/AssistantProvider";
 import { EntityPreview } from "./EntityPreview";
 import { Icons } from "./icons";
@@ -53,7 +55,8 @@ function Home() {
                   <span><small>Coaching moments</small><strong>2 ready</strong></span>
                 </span>
                 <span className="preview-note"><b>Active deal</b> Brookfield is in evaluation.</span>
-              </EntityPreview>{", Lena Ortiz, and Didi Rao each have recent calls ready for review."}
+              </EntityPreview>{", Lena Ortiz, and Didi Rao each have recent calls ready for review. "}
+              <AskHint prompt={PROMPTS.overview} label="Ask about Marcus" />
             </li>
             <li>
               <b>Deals.</b>{" "}

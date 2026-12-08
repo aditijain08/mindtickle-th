@@ -6,7 +6,26 @@ import { currentConversation } from "./reducer";
 import { createAssistantStore, type AssistantStore } from "./store";
 import type { AssistantState } from "./types";
 
-type AssistantContextValue = { store: AssistantStore; controller: AssistantController };
+/** A question a page offers (an "Ask about this" hint), waiting to be typed into the input. */
+export type DraftRequest = { prompt: string; key: number };
+type DraftChannel = {
+  request: (prompt: string) => void;
+  subscribe: (listener: (draft: DraftRequest) => void) => () => void;
+};
+
+function createDraftChannel(): DraftChannel {
+  const listeners = new Set<(draft: DraftRequest) => void>();
+  let key = 0;
+  return {
+    request: (prompt) => listeners.forEach((listener) => listener({ prompt, key: ++key })),
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
+type AssistantContextValue = { store: AssistantStore; controller: AssistantController; drafts: DraftChannel };
 
 const AssistantContext = createContext<AssistantContextValue | null>(null);
 
@@ -17,7 +36,7 @@ const AssistantContext = createContext<AssistantContextValue | null>(null);
 export function AssistantProvider({ children, store: injected }: { children: ReactNode; store?: AssistantStore }) {
   const [value] = useState<AssistantContextValue>(() => {
     const store = injected ?? createAssistantStore();
-    return { store, controller: createAssistantController(store) };
+    return { store, controller: createAssistantController(store), drafts: createDraftChannel() };
   });
 
   // Save when the tab hides (mobile often skips pagehide), and stop the stream on unmount.
@@ -69,6 +88,20 @@ export function useAssistantForm() {
 export function useCitationsFor(callId: string | undefined): Citation[] {
   const conversation = useAssistantState(currentConversation);
   return useMemo(() => (callId ? citationsForCall(conversation, callId) : []), [conversation, callId]);
+}
+
+/**
+ * For the shell: an "Ask about this" hint. Opens the assistant with the
+ * question typed into the input and focused, so Jordan can edit it or press Enter.
+ */
+export function useAskAbout() {
+  return useAssistantContext().drafts.request;
+}
+
+/** For the assistant: receive questions that pages ask it to type in. */
+export function useDraftRequests(onRequest: (draft: DraftRequest) => void) {
+  const { drafts } = useAssistantContext();
+  useEffect(() => drafts.subscribe(onRequest), [drafts, onRequest]);
 }
 
 /**

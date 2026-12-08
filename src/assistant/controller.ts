@@ -2,6 +2,7 @@ import type { StreamEvent } from "../../mock/types";
 import type { Route } from "../shell/router";
 import { ask as defaultAsk, sendFeedback, type AskOptions } from "./client";
 import { liveTurn } from "./reducer";
+import { conversationTitle } from "./routeLabel";
 import type { AssistantStore } from "./store";
 import type { EvidenceSource, Feedback, Form } from "./types";
 
@@ -32,7 +33,7 @@ export function createAssistantController(store: AssistantStore, askFn: AskFn = 
     running = controller;
 
     const turnId = id();
-    store.dispatch({ type: "ask", conversationId: id(), turnId, prompt: text, askedOn, now: now() });
+    store.dispatch({ type: "ask", conversationId: id(), turnId, prompt: text, askedOn, now: now(), title: conversationTitle(text, askedOn) });
 
     try {
       for await (const event of askFn(text, { signal: controller.signal, askedOn })) {

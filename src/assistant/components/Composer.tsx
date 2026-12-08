@@ -1,4 +1,5 @@
-import { forwardRef, useState, type FormEvent } from "react";
+import { forwardRef, useEffect, useState, type FormEvent } from "react";
+import type { DraftRequest } from "../AssistantProvider";
 import { Icons } from "../../icons";
 
 type ComposerProps = {
@@ -10,6 +11,8 @@ type ComposerProps = {
   onStop: () => void;
   /** Open the assistant without asking (a click on the input, or Enter while it is empty). */
   onOpen: (reason: "focus" | "click") => void;
+  /** A question a page asked to type in ("Ask about this"). Each new `key` replaces the draft. */
+  prefill?: DraftRequest;
 };
 
 /**
@@ -17,10 +20,15 @@ type ComposerProps = {
  * it stays where it was and the conversation card grows above it.
  */
 export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Composer(
-  { isOpen, isLive, conversationTitle, onAsk, onStop, onOpen },
+  { isOpen, isLive, conversationTitle, onAsk, onStop, onOpen, prefill },
   inputRef,
 ) {
   const [draft, setDraft] = useState("");
+
+  // Type the page's question in (the parent focuses the input and only sends a prefill when it is empty).
+  useEffect(() => {
+    if (prefill) setDraft(prefill.prompt);
+  }, [prefill?.key]); // eslint-disable-line react-hooks/exhaustive-deps -- a new request is a new key
   const hasConversation = conversationTitle !== undefined;
 
   const placeholder = !hasConversation

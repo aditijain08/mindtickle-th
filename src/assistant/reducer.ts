@@ -15,7 +15,7 @@ export const initialState: AssistantState = {
 };
 
 export type Action =
-  | { type: "ask"; conversationId: string; turnId: string; prompt: string; askedOn: Route; now: number }
+  | { type: "ask"; conversationId: string; turnId: string; prompt: string; askedOn: Route; now: number; title?: string }
   | { type: "event"; turnId: string; event: StreamEvent; now: number }
   | { type: "stop"; turnId: string; now: number }
   | { type: "fail"; turnId: string; now: number }
@@ -109,7 +109,7 @@ export function reducer(state: AssistantState, action: Action): AssistantState {
       // Asking in an archived conversation brings it back to Active.
       const conversation: Conversation = existing
         ? { ...withoutArchive(existing), turns: [...existing.turns, turn], updatedAt: action.now }
-        : { id: action.conversationId, title: action.prompt, turns: [turn], updatedAt: action.now };
+        : { id: action.conversationId, title: action.title ?? action.prompt, turns: [turn], updatedAt: action.now };
       const conversations = capped([conversation, ...others], action.now);
       const sourceStillExists = conversations.some((c) => c.turns.some((t) => t.id === settled.activeSource?.turnId));
       return {

@@ -1,3 +1,4 @@
+import { pageAnswer, streamScript } from "../../mock/pageAnswers";
 import { streamAnswer } from "../../mock/streamAnswer";
 import type { StreamEvent } from "../../mock/types";
 import type { Route } from "../shell/router";
@@ -12,9 +13,12 @@ import type { Feedback } from "./types";
  */
 export type AskOptions = { signal: AbortSignal; askedOn?: Route; speed?: number };
 
-export function ask(prompt: string, { signal, speed }: AskOptions): AsyncGenerator<StreamEvent> {
-  // The mock does not use page context; a real backend would receive `askedOn`.
-  return streamAnswer(prompt, { signal, speed });
+export function ask(prompt: string, { signal, speed, askedOn }: AskOptions): AsyncGenerator<StreamEvent> {
+  // Page questions ("Summarise this call") are answered from the page they were asked on;
+  // everything else goes to the original mock. A real backend would receive `askedOn` directly.
+  const page = askedOn && (askedOn.name === "call" ? { name: "call" as const, id: askedOn.id } : { name: askedOn.name });
+  const script = pageAnswer(prompt, page);
+  return script ? streamScript(script, { signal, speed }) : streamAnswer(prompt, { signal, speed });
 }
 
 /**

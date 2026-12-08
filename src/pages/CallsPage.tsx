@@ -1,4 +1,6 @@
 import { CALLS } from "../../mock/calls";
+import { PAGE_PROMPTS } from "../../mock/pageAnswers";
+import { AskHint } from "../assistant/components/AskHint";
 import { formatDate, formatDuration } from "../shell/format";
 import { href } from "../shell/router";
 
@@ -17,7 +19,10 @@ export function CallsPage() {
         <section className="section" aria-labelledby="call-list-title">
           <div className="section-head">
             <h2 id="call-list-title" className="section-title">Discovery calls this quarter</h2>
-            <span className="section-meta">{calls.length} calls · newest first</span>
+            <span className="section-meta">
+              {calls.length} calls · newest first
+              <AskHint prompt={PAGE_PROMPTS.triage} label="Which to review first?" />
+            </span>
           </div>
           <ul className="call-list">
             {calls.map((call) => (
