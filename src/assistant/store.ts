@@ -92,8 +92,24 @@ function load(storage: Storage | null): Pick<AssistantState, "conversations" | "
 function isConversation(value: unknown): value is Conversation {
   if (!value || typeof value !== "object") return false;
   const c = value as Partial<Conversation>;
-  return typeof c.id === "string" && typeof c.title === "string" && Array.isArray(c.turns)
-    && c.turns.every((turn) => !!turn && typeof turn.id === "string" && typeof turn.phase === "string");
+  return typeof c.id === "string" && typeof c.title === "string" && Array.isArray(c.turns) && c.turns.every(isTurn);
+}
+
+const PHASES = new Set(["thinking", "streaming", "done", "stopped", "failed"]);
+
+/** Every field the UI reads without a guard must be checked here. */
+function isTurn(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const t = value as Record<string, unknown>;
+  const askedOn = t.askedOn as { name?: unknown } | undefined;
+  return typeof t.id === "string"
+    && typeof t.prompt === "string"
+    && typeof t.phase === "string" && PHASES.has(t.phase)
+    && typeof t.text === "string"
+    && typeof t.startedAt === "number"
+    && Array.isArray(t.steps) && t.steps.every((s) => !!s && typeof (s as { label?: unknown }).label === "string")
+    && Array.isArray(t.suggestions) && t.suggestions.every((s) => typeof s === "string")
+    && !!askedOn && typeof askedOn.name === "string";
 }
 
 function safeLocalStorage(): Storage | null {

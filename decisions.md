@@ -110,7 +110,6 @@ src/assistant/
   citations.ts              pure functions: artifact → cited calls, per-call highlights, moment list
   AssistantProvider.tsx     context + hooks: useAssistantState(selector), useAssistantActions(), useCitationsFor(callId), useAssistantForm()
   usePrefersReducedMotion.ts
-  useEscapeStack.ts         one document listener; layers register, top layer handles Esc
   components/               UI, listed in the component map below
 src/AssistantExperience.tsx  entry the shell mounts; picks the form and renders the tree
 ```
@@ -173,7 +172,7 @@ AssistantExperience               picks Surface variant from form + viewport; mo
 │   │   └─ HistoryMenu            menu button + listbox of past conversations
 │   ├─ MomentStepper              panel/sheet only, when activeSource is set: "Moment 2 of 3 ◀ ▶"
 │   ├─ OnThisCall                 panel only on a call page: rows/moments that cite this call
-│   └─ Thread                     scroll container (role="log")
+│   └─ Thread                     scroll container (focusable, labelled; not a live region)
 │       └─ TurnView  ×n           one question + answer (article)
 │           ├─ UserPrompt
 │           ├─ ThinkingTrail      steps → collapsed summary; expandable call list
@@ -202,7 +201,7 @@ Shell side (reads AssistantProvider):
 | `Surface` | `variant` | FLIP/enter animation | `setForm` | inline: `role="region"`; panel: `<aside aria-label="Assistant">`; sheet: `role="dialog" aria-modal` |
 | `SurfaceHeader` | form, conversation title | — | `newConversation`, `setForm`, close | heading receives focus on form change |
 | `HistoryMenu` | conversations | open state | `openConversation` | menu button pattern, arrow keys |
-| `Thread` | turns | scroll anchoring | — | `role="log"`, not live (LiveRegion handles announcements) |
+| `Thread` | turns | scroll anchoring | — | labelled, focusable region; deliberately not `role="log"`, which is a live region and would read every chunk |
 | `ThinkingTrail` | `steps`, `phase`, timing | expanded state | — | `<details>`-like disclosure; steps as a list |
 | `AnswerText` | `text`, `phase` | chunk fade-in | — | not announced per chunk |
 | `CoachingCard` | `CoachingCard` | — | — | `<section>` with heading; rows as a list |
@@ -219,7 +218,7 @@ Shell side (reads AssistantProvider):
 - **New artifact kind:** add it to `Artifact` and add a case to `ArtifactView`. TypeScript's exhaustive `switch` flags every place that's missing it.
 - **Real backend:** replace the body of `client.ask`. Nothing else imports `streamAnswer`.
 - **New form:** add it to `Form`, add a `Surface` variant, and add a row to the Escape and focus tables above.
-- **Escape** goes through `useEscapeStack`. Each open layer (menu, stream, surface) registers itself, and only the top layer handles the key. No component adds its own `keydown` listener for Esc.
+- **Escape** is handled in one ordered function in `AssistantExperience` (`onKeyDown` on the assistant root), so the whole rule reads top to bottom. A layer that handles Esc itself (the history menu) calls `preventDefault`, and the root skips handled events. The listener is on the assistant, not the document, so Esc on the page never closes the assistant behind the page’s own popovers. (Replaced the planned `useEscapeStack`: one ordered function was simpler to read than a registry.)
 - **Motion** is in CSS and keyed off `data-form` and `data-phase` attributes. Components don't hold animation timings; `usePrefersReducedMotion` is used only where JS has to decide (scroll, FLIP).
 
 **Shell changes (kept small):**

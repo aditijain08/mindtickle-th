@@ -1,0 +1,227 @@
+/*
+ * AI Assistant. One object: the composer is always the bottom edge, and the
+ * surface grows up out of it. State is exposed as data attributes
+ * (data-form, data-open, data-phase, data-state) and all motion keys off them.
+ * Reduced-motion alternatives are at the end of this file.
+ */
+
+/* ---------- Container ---------- */
+.assistant {
+  --assistant-open-w: 42rem;
+  --assistant-pill-radius: 1.625rem;
+  position: fixed; z-index: var(--z-trigger);
+  left: calc(50% + var(--sidebar-w) / 2); bottom: max(1.5rem, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex; flex-direction: column;
+  width: min(var(--assistant-w), calc(100vw - var(--sidebar-w) - 3rem));
+  background: var(--background);
+  border-radius: var(--assistant-pill-radius);
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--accent) 14%, transparent), var(--shadow-md);
+  transition:
+    width var(--duration-panel) var(--ease-out),
+    border-radius var(--duration-panel) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out);
+}
+.assistant[data-open="true"] {
+  width: min(var(--assistant-open-w), calc(100vw - var(--sidebar-w) - 3rem));
+  border-radius: 1.25rem;
+  box-shadow: 0 0 0 1px var(--border), var(--shadow-lg);
+}
+.assistant[data-open="false"]:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+/* ---------- Surface: grows from 0 to content height (capped) ---------- */
+.assistant-surface {
+  display: grid; grid-template-rows: 0fr;
+  transition: grid-template-rows var(--duration-panel) var(--ease-out);
+}
+.assistant[data-open="true"] .assistant-surface { grid-template-rows: 1fr; }
+.assistant-surface-inner {
+  min-height: 0; overflow: hidden;
+  display: flex; flex-direction: column;
+  max-height: min(68vh, 40rem);
+  opacity: 0; transform: translateY(0.5rem);
+  transition: opacity var(--duration-base) var(--ease-out), transform var(--duration-panel) var(--ease-out);
+}
+.assistant[data-open="true"] .assistant-surface-inner {
+  opacity: 1; transform: none;
+  transition-delay: 60ms; /* content follows the frame, so the frame reads as the thing that opened */
+}
+
+/* ---------- Header ---------- */
+.assistant-header {
+  flex: none; display: flex; align-items: center; gap: 0.25rem;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.assistant-mark { width: 16px; height: 16px; color: var(--accent); margin-right: 0.375rem; }
+.assistant-title {
+  flex: 1; min-width: 0; margin: 0;
+  font-size: 0.875rem; font-weight: 500;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.assistant-title:focus { outline: none; }
+.assistant-header .icon-button { width: 2rem; height: 2rem; }
+.assistant-header .icon-button svg { width: 16px; height: 16px; }
+.icon-button:disabled:not(.optional-action) { opacity: 0.4; cursor: default; background: transparent; }
+
+/* ---------- Thread ---------- */
+.assistant-thread {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 1.75rem;
+  padding: 1.25rem 1.25rem 1.5rem;
+}
+.assistant-thread:focus-visible { outline-offset: -2px; }
+
+.turn { display: flex; flex-direction: column; gap: 0.875rem; }
+.turn-question { display: flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; }
+.turn-context { margin: 0; font-size: 0.75rem; color: var(--text-secondary); }
+.turn-prompt {
+  margin: 0; max-width: 85%;
+  padding: 0.5rem 0.875rem;
+  background: var(--secondary); border: 1px solid var(--border);
+  border-radius: 1rem 1rem 0.25rem 1rem;
+}
+.turn-answer { display: flex; flex-direction: column; gap: 0.75rem; }
+.turn-note { margin: 0; font-size: 0.8125rem; color: var(--text-secondary); }
+.turn-note[data-tone="error"] { color: var(--destructive-muted-foreground); }
+
+/* ---------- Thinking trail ---------- */
+.thinking { font-size: 0.8125rem; color: var(--text-secondary); }
+.thinking-head { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.5rem; color: var(--foreground); font-weight: 500; }
+.thinking-time { font-variant-numeric: tabular-nums; color: var(--text-secondary); font-weight: 400; }
+.thinking-pulse {
+  width: 0.5rem; height: 0.5rem; border-radius: var(--radius-full); background: var(--accent);
+  animation: assistant-pulse 1.2s var(--ease-in-out) infinite;
+}
+.thinking-summary-static { margin: 0; }
+.thinking-toggle {
+  display: inline-flex; align-items: center; gap: 0.25rem;
+  margin: 0 0 0 -0.375rem; padding: 0.25rem 0.375rem;
+  border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+.thinking-toggle:hover { background: var(--muted); color: var(--foreground); }
+.thinking-chevron { width: 14px; height: 14px; transition: transform var(--duration-base) var(--ease-out); }
+.thinking-toggle[aria-expanded="true"] .thinking-chevron { transform: rotate(180deg); }
+.thinking[data-state="folded"] .steps { margin-top: 0.5rem; }
+
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.375rem; }
+.step {
+  display: grid; grid-template-columns: 1rem minmax(0, 1fr); column-gap: 0.5rem; align-items: center;
+  animation: assistant-step-in var(--duration-slow) var(--ease-out) both;
+}
+.step-icon { display: grid; place-items: center; width: 1rem; height: 1rem; color: var(--success); }
+.step-icon svg { width: 14px; height: 14px; }
+.step-dot { width: 0.375rem; height: 0.375rem; border-radius: var(--radius-full); background: var(--accent); }
+.step[data-state="active"] .step-label {
+  color: transparent;
+  background: linear-gradient(90deg, var(--text-secondary) 0%, var(--foreground) 45%, var(--text-secondary) 90%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  animation: assistant-shimmer 1.8s linear infinite;
+}
+
+.reviewed-calls {
+  grid-column: 2; list-style: none; margin: 0.375rem 0 0.25rem; padding: 0 0 0 0.75rem;
+  border-left: 1px solid var(--border);
+  display: grid; gap: 0.125rem;
+}
+.reviewed-calls li { animation: assistant-step-in var(--duration-slow) var(--ease-out) both; animation-delay: calc(var(--i) * 70ms); }
+.reviewed-calls a {
+  display: flex; justify-content: space-between; gap: 1rem;
+  padding: 0.1875rem 0.375rem; margin-left: -0.375rem; border-radius: var(--radius-sm);
+  color: var(--tertiary-foreground);
+}
+.reviewed-calls a:hover { background: var(--muted); color: var(--foreground); }
+.reviewed-call-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reviewed-calls time { flex: none; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+
+/* ---------- Answer ---------- */
+.answer-text { margin: 0; font-size: 0.9375rem; line-height: 1.6; }
+.chunk { animation: assistant-chunk-in var(--duration-base) var(--ease-out) both; }
+
+/* ---------- Zero state ---------- */
+.zero-state { padding: 1.25rem; display: grid; gap: 0.75rem; }
+.zero-state-lead { margin: 0; color: var(--text-secondary); }
+.prompt-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.prompt-button {
+  display: flex; align-items: center; gap: 0.625rem; width: 100%;
+  padding: 0.625rem 0.75rem; border: 0; border-radius: var(--radius-lg);
+  background: transparent; text-align: left;
+}
+.prompt-button svg { width: 15px; height: 15px; color: var(--accent); }
+.prompt-button:hover { background: var(--muted); }
+
+/* ---------- Composer ---------- */
+.assistant-composer {
+  flex: none; display: flex; align-items: center; gap: 0.5rem;
+  height: 3.25rem; padding: 0 0.375rem 0 0.75rem;
+  transition: margin var(--duration-panel) var(--ease-out);
+}
+.assistant-composer input {
+  flex: 1; min-width: 0; height: 100%;
+  border: 0; outline: 0; background: transparent; font-size: 1rem;
+  text-overflow: ellipsis;
+}
+.assistant-composer input::placeholder { color: var(--text-secondary); opacity: 1; }
+.assistant-composer > .icon-button:first-child { margin-left: -0.375rem; }
+.assistant[data-open="true"] .assistant-composer {
+  margin: 0.5rem; height: 3rem;
+  border: 1px solid var(--border); border-radius: var(--radius-full);
+}
+.assistant[data-open="true"] .assistant-composer:focus-within { outline: 2px solid var(--ring); outline-offset: 1px; }
+.icon-button.primary:disabled { background: var(--muted); color: var(--text-secondary); cursor: default; }
+.stop-icon { fill: currentColor; width: 12px !important; height: 12px !important; }
+
+/* ---------- Keyframes ---------- */
+@keyframes assistant-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
+@keyframes assistant-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@keyframes assistant-step-in { from { opacity: 0; transform: translateY(0.25rem); } }
+@keyframes assistant-chunk-in { from { opacity: 0; } }
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 760px) {
+  .assistant,
+  .assistant[data-open="true"] {
+    left: 0.75rem; right: 0.75rem; width: auto; transform: none;
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+  .assistant-surface-inner { max-height: min(72vh, 40rem); }
+}
+
+/* ---------- Reduced motion ----------
+ * Same states, no travel. The frame appears in place with a short fade,
+ * nothing slides or grows, and "busy" is shown by text and a static dot
+ * instead of pulsing and shimmering.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .assistant,
+  .assistant-surface,
+  .assistant-composer { transition: none; }
+  .assistant-surface-inner { transform: none; transition: opacity 120ms linear; transition-delay: 0ms; }
+  .assistant[data-open="true"] .assistant-surface-inner { transition-delay: 0ms; }
+  .thinking-pulse { animation: none; }
+  .step[data-state="active"] .step-label {
+    animation: none; background: none; color: var(--foreground); font-weight: 500;
+  }
+  .step,
+  .reviewed-calls li,
+  .chunk { animation: none; }
+  .thinking-chevron { transition: none; }
+}
+
+/* ---------- Suggested follow-ups ---------- */
+.suggestions { list-style: none; margin: 0.25rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.suggestion {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  padding: 0.4375rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-full);
+  background: var(--background); text-align: left; line-height: 1.35;
+  transition: background var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+}
+.suggestion svg { width: 14px; height: 14px; color: var(--accent); }
+.suggestion:hover { background: var(--accent-muted); border-color: color-mix(in oklch, var(--accent) 25%, transparent); }
+.suggestions li { animation: assistant-step-in var(--duration-slow) var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) {
+  .suggestion { transition: none; }
+  .suggestions li { animation: none; }
+}
