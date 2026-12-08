@@ -4,6 +4,7 @@ import { useAssistantActions, useAssistantState, useCitationsFor, useRevealInAss
 import { sourcesOf, type Citation } from "./assistant/citations";
 import { indexOfSource } from "./assistant/components/ArtifactView";
 import { Composer } from "./assistant/components/Composer";
+import { ConversationList } from "./assistant/components/ConversationList";
 import { LiveRegion } from "./assistant/components/LiveRegion";
 import { MomentStepper } from "./assistant/components/MomentStepper";
 import { OnThisCall } from "./assistant/components/OnThisCall";
@@ -46,6 +47,8 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
   const inputRef = useRef<HTMLInputElement>(null);
   const [announcement, setAnnouncement] = useState<{ message: string; key: number }>();
   const enteredFrom = useEnteredFrom(form);
+  // The conversation (or zero state), or the list of all conversations. Local: it resets when the assistant closes.
+  const [view, setView] = useState<"thread" | "list">("thread");
 
   const isOpen = form !== "collapsed";
   const isPanel = form === "panel";
@@ -99,6 +102,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
   function collapse() {
     actions.setForm("collapsed");
     setSheetSize("full");
+    setView("thread");
     inputRef.current?.focus({ preventScroll: true });
     announce("Assistant closed. Your conversation is kept.");
   }
@@ -146,6 +150,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
   }
 
   function ask(prompt: string, askedOn: Route = route) {
+    setView("thread");
     void actions.ask(prompt, askedOn);
     // Focus rule: after asking, Jordan stays in the input to type a follow-up.
     inputRef.current?.focus({ preventScroll: true });
@@ -166,6 +171,11 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
       actions.stop();
       return;
     }
+    if (view === "list") {
+      event.preventDefault();
+      backToThread();
+      return;
+    }
     if (isSheet && sheetSize === "full") {
       event.preventDefault();
       shrinkSheet();
@@ -183,6 +193,42 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
     }
   }
 
+  function showList() {
+    setView("list");
+    announce("All conversations.");
+  }
+
+  // Leave the list without choosing: back where Jordan was, on the button that opened the list.
+  function backToThread() {
+    setView("thread");
+    requestAnimationFrame(() => {
+      const back = rootRef.current?.querySelector<HTMLElement>(".assistant-back");
+      (back ?? inputRef.current)?.focus({ preventScroll: true });
+    });
+  }
+
+  function startNewConversation() {
+    actions.newConversation();
+    setView("thread");
+    setSheetSize("full");
+    inputRef.current?.focus({ preventScroll: true });
+    announce("New conversation.");
+  }
+
+  function openConversation(id: string) {
+    setView("thread");
+    // Focus rule: after choosing, Jordan lands in the input, ready to continue that thread.
+    inputRef.current?.focus({ preventScroll: true });
+    if (id === conversation?.id) return;
+    const interrupted = isAnswering;
+    actions.openConversation(id);
+    setSheetSize("full");
+    const title = conversations.find((candidate) => candidate.id === id)?.title;
+    announce(`${interrupted ? "Stopped the answer in progress. " : ""}Opened “${title ?? "earlier conversation"}”.`);
+  }
+
+  const titleOf = (id: string) => conversations.find((candidate) => candidate.id === id)?.title ?? "conversation";
+
   function shrinkSheet() {
     setSheetSize("half");
     announce("Assistant at half height.");
@@ -196,7 +242,6 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
     if (!isSheet) return;
     const onDocumentKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.target instanceof Node && rootRef.current?.contains(event.target)) return;
-      if ((event.target as Element | null)?.closest?.(".history-menu")) return;
       onKeyDownRef.current(event);
     };
     document.addEventListener("keydown", onDocumentKeyDown);
@@ -208,8 +253,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
     if (form !== "inline" || conversation) return;
     const leave = (event: Event) => {
       const target = event.target as Element;
-      // The history menu is portalled out of the assistant but still belongs to it.
-      if (!rootRef.current?.contains(target) && !target.closest?.(".history-menu")) actions.setForm("collapsed");
+      if (!rootRef.current?.contains(target)) actions.setForm("collapsed");
     };
     document.addEventListener("pointerdown", leave);
     document.addEventListener("focusin", leave);
@@ -277,26 +321,14 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
       >
         <div className="assistant-surface-inner">
           <SurfaceHeader
-            title={conversation?.title ?? "AI Assistant"}
+            title={view === "list" ? "Conversations" : conversation?.title ?? "AI Assistant"}
             form={form}
-            conversations={conversations}
-            currentId={conversation?.id ?? null}
-            canStartNew={!!conversation}
-            onNewConversation={() => {
-              actions.newConversation();
-              setSheetSize("full");
-              inputRef.current?.focus({ preventScroll: true });
-              announce("New conversation.");
-            }}
-            onOpenConversation={(id) => {
-              const interrupted = isAnswering;
-              actions.openConversation(id);
-              setSheetSize("full");
-              // Focus rule: after switching, Jordan lands in the input, ready to continue that thread.
-              inputRef.current?.focus({ preventScroll: true });
-              const title = conversations.find((candidate) => candidate.id === id)?.title;
-              announce(`${interrupted ? "Stopped the answer in progress. " : ""}Opened conversation: ${title ?? "earlier conversation"}.`);
-            }}
+            view={view}
+            hasConversations={conversations.length > 0}
+            canStartNew={!!conversation || view === "list"}
+            onShowList={showList}
+            onBack={backToThread}
+            onNewConversation={startNewConversation}
             onToggleForm={toggleForm}
             onClose={collapse}
           />
@@ -312,8 +344,33 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
               }}
             />
           ) : null}
-          {isPanel ? <OnThisCall citations={callCitations} onOpen={openCitation} /> : null}
-          {conversation ? <Thread turns={turns} isOpen={isOpen} onAsk={ask} onOpenSource={openSource} /> : <ZeroState onAsk={ask} />}
+          {view === "list" ? (
+            <ConversationList
+              conversations={conversations}
+              currentId={conversation?.id ?? null}
+              onOpen={openConversation}
+              onArchive={(id) => {
+                const title = titleOf(id);
+                actions.archiveConversation(id);
+                announce(`Archived “${title}”.`);
+              }}
+              onRestore={(id) => {
+                const title = titleOf(id);
+                actions.unarchiveConversation(id);
+                announce(`Restored “${title}” to active.`);
+              }}
+              onDelete={(id) => {
+                const title = titleOf(id);
+                actions.deleteConversation(id);
+                announce(`Deleted “${title}”.`);
+              }}
+            />
+          ) : (
+            <>
+              {isPanel ? <OnThisCall citations={callCitations} onOpen={openCitation} /> : null}
+              {conversation ? <Thread turns={turns} isOpen={isOpen} onAsk={ask} onOpenSource={openSource} /> : <ZeroState onAsk={ask} />}
+            </>
+          )}
         </div>
       </section>
 

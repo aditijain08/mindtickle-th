@@ -191,11 +191,68 @@ describe("citations", () => {
 
 describe("whenLabel", () => {
   it("says the time today, Yesterday, then the date", async () => {
-    const { whenLabel } = await import("./components/HistoryMenu");
+    const { whenLabel } = await import("./whenLabel");
     const now = new Date(2026, 8, 4, 15, 0).getTime();
     expect(whenLabel(new Date(2026, 8, 4, 9, 5).getTime(), now)).toBe("9:05 AM");
     expect(whenLabel(new Date(2026, 8, 3, 18, 0).getTime(), now)).toBe("Yesterday");
     expect(whenLabel(new Date(2026, 8, 1, 18, 0).getTime(), now)).toBe("Sep 1");
     expect(whenLabel(new Date(2025, 11, 20, 18, 0).getTime(), now)).toBe("Dec 20, 2025");
+  });
+});
+
+describe("archive and delete", () => {
+  function twoConversations() {
+    let state = reducer(initialState, { type: "ask", conversationId: "a", turnId: "a1", prompt: "First", askedOn: home, now: 0 });
+    state = reducer(state, { type: "event", turnId: "a1", event: { type: "done" }, now: 1 });
+    state = reducer(state, { type: "newConversation", now: 2 });
+    state = reducer(state, { type: "ask", conversationId: "b", turnId: "b1", prompt: "Second", askedOn: home, now: 3 });
+    return state; // b is current and still thinking
+  }
+
+  it("archiving the open conversation stops its answer and shows a fresh one", () => {
+    const state = reducer(twoConversations(), { type: "archiveConversation", id: "b", now: 10 });
+    expect(state.currentId).toBeNull();
+    const archived = state.conversations.find((c) => c.id === "b");
+    expect(archived).toMatchObject({ archivedAt: 10 });
+    expect(archived?.turns[0].phase).toBe("stopped");
+  });
+
+  it("asking in an archived conversation brings it back to active", () => {
+    let state = reducer(twoConversations(), { type: "archiveConversation", id: "a", now: 10 });
+    state = reducer(state, { type: "openConversation", id: "a", now: 11 });
+    state = reducer(state, { type: "ask", conversationId: "x", turnId: "a2", prompt: "More", askedOn: home, now: 12 });
+    expect(currentConversation(state)).toMatchObject({ id: "a" });
+    expect(currentConversation(state)?.archivedAt).toBeUndefined();
+  });
+
+  it("restores and deletes, and drops a reviewed moment from a deleted conversation", () => {
+    let state = reducer(twoConversations(), { type: "archiveConversation", id: "a", now: 10 });
+    state = reducer(state, { type: "unarchiveConversation", id: "a", now: 11 });
+    expect(state.conversations.find((c) => c.id === "a")?.archivedAt).toBeUndefined();
+    const moment = { callId: "c1", callTitle: "X", date: "2026-08-06", timestamp: "08:41" };
+    state = reducer(state, { type: "openSource", turnId: "b1", moments: [moment], index: 0 });
+    state = reducer(state, { type: "deleteConversation", id: "b", now: 20 });
+    expect(state.conversations.map((c) => c.id)).toEqual(["a"]);
+    expect(state.currentId).toBeNull();
+    expect(state.activeSource).toBeNull();
+  });
+
+  it("moves the oldest active conversations to Archived instead of losing them", () => {
+    let state = reducer(initialState, { type: "ask", conversationId: "old", turnId: "o1", prompt: "Old", askedOn: home, now: 0 });
+    state = reducer(state, { type: "archiveConversation", id: "old", now: 1 });
+    for (let i = 0; i < 8; i++) {
+      state = reducer(state, { type: "newConversation", now: 2 + i });
+      state = reducer(state, { type: "ask", conversationId: `n${i}`, turnId: `t${i}`, prompt: `Q${i}`, askedOn: home, now: 2 + i });
+    }
+    expect(state.conversations.filter((c) => c.archivedAt === undefined)).toHaveLength(6);
+    expect(state.conversations.filter((c) => c.archivedAt !== undefined).map((c) => c.id).sort()).toEqual(["n0", "n1", "old"]);
+  });
+
+  it("restoring puts the conversation at the top of Active", () => {
+    let state = reducer(initialState, { type: "ask", conversationId: "a", turnId: "a1", prompt: "A", askedOn: home, now: 0 });
+    state = reducer(state, { type: "archiveConversation", id: "a", now: 1 });
+    state = reducer(state, { type: "ask", conversationId: "b", turnId: "b1", prompt: "B", askedOn: home, now: 2 });
+    state = reducer(state, { type: "unarchiveConversation", id: "a", now: 3 });
+    expect(state.conversations.map((c) => c.id)).toEqual(["a", "b"]);
   });
 });

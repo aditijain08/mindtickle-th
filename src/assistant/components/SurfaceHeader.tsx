@@ -1,29 +1,41 @@
 import { Icons } from "../../icons";
-import type { Conversation, Form } from "../types";
-import { HistoryMenu } from "./HistoryMenu";
+import type { Form } from "../types";
 
 type SurfaceHeaderProps = {
   title: string;
   form: Form;
-  conversations: Conversation[];
-  currentId: string | null;
+  /** The conversation (or the zero state), or the list of all conversations. */
+  view: "thread" | "list";
+  /** There are conversations to go back to: shows the ← button. */
+  hasConversations: boolean;
   canStartNew: boolean;
+  onShowList: () => void;
+  /** From the list, back to the conversation (or the zero state) without choosing. */
+  onBack: () => void;
   onNewConversation: () => void;
-  onOpenConversation: (id: string) => void;
   /** Inline ⇄ panel. One button whose label flips, so focus stays on it when the form changes. */
   onToggleForm: () => void;
   onClose: () => void;
 };
 
 export function SurfaceHeader({
-  title, form, conversations, currentId, canStartNew, onNewConversation, onOpenConversation, onToggleForm, onClose,
+  title, form, view, hasConversations, canStartNew, onShowList, onBack, onNewConversation, onToggleForm, onClose,
 }: SurfaceHeaderProps) {
   const isPanel = form === "panel";
   return (
     <header className="assistant-header">
-      <Icons.sparkles data-icon="inline-start" className="assistant-mark" aria-hidden="true" />
+      {view === "list" ? (
+        <button className="icon-button assistant-back" type="button" aria-label="Back" title="Back" onClick={onBack}>
+          <Icons.arrowLeft data-icon="inline-only" />
+        </button>
+      ) : hasConversations ? (
+        <button className="icon-button assistant-back" type="button" aria-label="All conversations" title="All conversations" onClick={onShowList}>
+          <Icons.arrowLeft data-icon="inline-only" />
+        </button>
+      ) : (
+        <Icons.sparkles data-icon="inline-start" className="assistant-mark" aria-hidden="true" />
+      )}
       <h2 className="assistant-title" id="assistant-title" tabIndex={-1}>{title}</h2>
-      <HistoryMenu conversations={conversations} currentId={currentId} canStartNew={canStartNew} onOpen={onOpenConversation} onNew={onNewConversation} />
       <button
         className="icon-button"
         type="button"

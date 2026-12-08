@@ -1,4 +1,7 @@
 import {
+  Archive,
+  ArchiveRestore,
+  Trash2,
   TextQuote,
   ArrowLeft,
   ArrowUp,
@@ -30,6 +33,9 @@ import {
 } from "lucide-react";
 
 export const Icons = {
+  archive: Archive,
+  unarchive: ArchiveRestore,
+  trash: Trash2,
   transcript: TextQuote,
   arrowLeft: ArrowLeft,
   arrowUp: ArrowUp,

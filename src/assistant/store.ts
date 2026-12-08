@@ -60,7 +60,7 @@ export function createAssistantStore(storage: Storage | null = safeLocalStorage(
       state = next;
       listeners.forEach((listener) => listener());
       const finished = action.type === "event" && action.event.type === "done";
-      if (finished || action.type === "stop" || action.type === "newConversation" || action.type === "openConversation") {
+      if (finished || SAVE_NOW.has(action.type)) {
         if (saveTimer) clearTimeout(saveTimer);
         save();
       } else if (!saveTimer) {
@@ -92,8 +92,24 @@ function load(storage: Storage | null): Pick<AssistantState, "conversations" | "
 function isConversation(value: unknown): value is Conversation {
   if (!value || typeof value !== "object") return false;
   const c = value as Partial<Conversation>;
-  return typeof c.id === "string" && typeof c.title === "string" && Array.isArray(c.turns) && c.turns.every(isTurn);
+  return (
+    typeof c.id === "string" &&
+    typeof c.title === "string" &&
+    (c.archivedAt === undefined || typeof c.archivedAt === "number") &&
+    Array.isArray(c.turns) &&
+    c.turns.every(isTurn)
+  );
 }
+
+/** Actions Jordan would be surprised to see undone by a crash: saved at once, not on the 500 ms throttle. */
+const SAVE_NOW = new Set<Action["type"]>([
+  "stop",
+  "newConversation",
+  "openConversation",
+  "archiveConversation",
+  "unarchiveConversation",
+  "deleteConversation",
+]);
 
 const PHASES = new Set(["thinking", "streaming", "done", "stopped", "failed"]);
 

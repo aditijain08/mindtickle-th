@@ -3,7 +3,7 @@ import { Icons } from "../../icons";
 import { prefersReducedMotion, scrollBehavior } from "../usePrefersReducedMotion";
 import type { EvidenceSource, Turn } from "../types";
 import type { Route } from "../../shell/router";
-import { whenLabel } from "./HistoryMenu";
+import { whenLabel } from "../whenLabel";
 import { TurnView } from "./TurnView";
 
 /** A pause this long between questions reads as "came back later", and gets a divider. */

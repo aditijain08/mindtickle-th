@@ -45,10 +45,12 @@ export type Turn = {
 
 export type Conversation = {
   id: string;
-  /** The first prompt, used in the history menu. */
+  /** The first prompt, used in the conversations list. */
   title: string;
   turns: Turn[];
   updatedAt: number;
+  /** Set when Jordan archives it: it leaves the Active list but can be read and restored. */
+  archivedAt?: number;
 };
 
 /** The cited moments Jordan is stepping through next to a call. */

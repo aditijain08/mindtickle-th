@@ -2,8 +2,10 @@ import type { StreamEvent } from "../../mock/types";
 import type { Route } from "../shell/router";
 import type { ActiveSource, AssistantState, Conversation, EvidenceSource, Form, Turn } from "./types";
 
-/** Conversations kept, including the current one. */
+/** Active conversations, including the current one. Past this, the oldest moves to Archived. */
 export const MAX_CONVERSATIONS = 6;
+/** Archived conversations kept. Past this, the longest-archived is dropped. */
+export const MAX_ARCHIVED = 10;
 
 export const initialState: AssistantState = {
   conversations: [],
@@ -19,6 +21,9 @@ export type Action =
   | { type: "fail"; turnId: string; now: number }
   | { type: "newConversation"; now: number }
   | { type: "openConversation"; id: string; now: number }
+  | { type: "archiveConversation"; id: string; now: number }
+  | { type: "unarchiveConversation"; id: string; now: number }
+  | { type: "deleteConversation"; id: string; now: number }
   | { type: "setForm"; form: Form }
   | { type: "openSource"; turnId: string; moments: EvidenceSource[]; index: number }
   | { type: "stepSource"; delta: 1 | -1 }
@@ -100,10 +105,11 @@ export function reducer(state: AssistantState, action: Action): AssistantState {
       const settled = stopLive(state, action.now);
       const existing = currentConversation(settled);
       const others = settled.conversations.filter((conversation) => conversation.id !== existing?.id);
+      // Asking in an archived conversation brings it back to Active.
       const conversation: Conversation = existing
-        ? { ...existing, turns: [...existing.turns, turn], updatedAt: action.now }
+        ? { ...withoutArchive(existing), turns: [...existing.turns, turn], updatedAt: action.now }
         : { id: action.conversationId, title: action.prompt, turns: [turn], updatedAt: action.now };
-      const conversations = [conversation, ...others].slice(0, MAX_CONVERSATIONS);
+      const conversations = capped([conversation, ...others], action.now);
       const sourceStillExists = conversations.some((c) => c.turns.some((t) => t.id === settled.activeSource?.turnId));
       return {
         ...settled,
@@ -128,6 +134,26 @@ export function reducer(state: AssistantState, action: Action): AssistantState {
     case "openConversation":
       if (!state.conversations.some((conversation) => conversation.id === action.id)) return state;
       return { ...stopLive(state, action.now), currentId: action.id, activeSource: null };
+    case "archiveConversation": {
+      const settled = action.id === state.currentId ? stopLive(state, action.now) : state;
+      const conversations = settled.conversations.map((conversation) =>
+        conversation.id === action.id && conversation.archivedAt === undefined
+          ? { ...conversation, archivedAt: action.now }
+          : conversation,
+      );
+      return leave(settled, action.id, capped(conversations, action.now));
+    }
+    case "unarchiveConversation": {
+      // Restored conversations go to the top of Active, so the cap moves an older one out instead.
+      const restored = state.conversations.find((conversation) => conversation.id === action.id);
+      if (!restored || restored.archivedAt === undefined) return state;
+      const others = state.conversations.filter((conversation) => conversation.id !== action.id);
+      return { ...state, conversations: capped([withoutArchive(restored), ...others], action.now) };
+    }
+    case "deleteConversation": {
+      const settled = action.id === state.currentId ? stopLive(state, action.now) : state;
+      return leave(settled, action.id, settled.conversations.filter((conversation) => conversation.id !== action.id));
+    }
     case "setForm":
       return state.form === action.form ? state : { ...state, form: action.form };
     case "openSource": {
@@ -151,6 +177,43 @@ export function reducer(state: AssistantState, action: Action): AssistantState {
         currentId: action.state.currentId,
       };
   }
+}
+
+/** Archived or deleted: if it was open, show a fresh conversation; drop a moment being reviewed from it. */
+function leave(state: AssistantState, id: string, conversations: Conversation[]): AssistantState {
+  const left = state.conversations.find((conversation) => conversation.id === id);
+  const sourceWasInIt = !!left?.turns.some((turn) => turn.id === state.activeSource?.turnId);
+  return {
+    ...state,
+    conversations,
+    currentId: state.currentId === id ? null : state.currentId,
+    activeSource: sourceWasInIt ? null : state.activeSource,
+  };
+}
+
+function withoutArchive(conversation: Conversation): Conversation {
+  if (conversation.archivedAt === undefined) return conversation;
+  const { archivedAt: _archivedAt, ...rest } = conversation;
+  return rest;
+}
+
+/**
+ * Keep at most MAX_CONVERSATIONS active (the list is newest first): older ones move to Archived
+ * rather than being lost. Then keep the MAX_ARCHIVED most recently archived.
+ */
+function capped(conversations: Conversation[], now: number): Conversation[] {
+  let active = 0;
+  const settled = conversations.map((conversation) =>
+    conversation.archivedAt === undefined && ++active > MAX_CONVERSATIONS ? { ...conversation, archivedAt: now } : conversation,
+  );
+  const keptArchived = new Set(
+    settled
+      .filter((conversation) => conversation.archivedAt !== undefined)
+      .sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0))
+      .slice(0, MAX_ARCHIVED)
+      .map((conversation) => conversation.id),
+  );
+  return settled.filter((conversation) => conversation.archivedAt === undefined || keptArchived.has(conversation.id));
 }
 
 function stopLive(state: AssistantState, now: number): AssistantState {

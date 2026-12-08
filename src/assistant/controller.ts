@@ -69,6 +69,17 @@ export function createAssistantController(store: AssistantStore, askFn: AskFn = 
       abortRunning();
       store.dispatch({ type: "openConversation", id: conversationId, now: now() });
     },
+    archiveConversation(conversationId: string) {
+      if (store.getState().currentId === conversationId) abortRunning();
+      store.dispatch({ type: "archiveConversation", id: conversationId, now: now() });
+    },
+    unarchiveConversation(conversationId: string) {
+      store.dispatch({ type: "unarchiveConversation", id: conversationId, now: now() });
+    },
+    deleteConversation(conversationId: string) {
+      if (store.getState().currentId === conversationId) abortRunning();
+      store.dispatch({ type: "deleteConversation", id: conversationId, now: now() });
+    },
     setForm(form: Form) {
       store.dispatch({ type: "setForm", form });
     },
