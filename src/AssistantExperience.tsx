@@ -27,7 +27,7 @@ type AssistantExperienceProps = {
  * The assistant: the input at the bottom of every page and everything after it.
  * State lives in the store (see AssistantProvider), so it survives page changes
  * and reloads; this component decides the form and applies the Escape and focus
- * rules from decisions.md.
+ * rules from DECISIONS.md (full detail in docs/plan.md).
  *
  * Forms: collapsed (the input) → inline (floating above it) → panel (a column
  * beside the page, for checking sources). Narrow screens never use the panel.
