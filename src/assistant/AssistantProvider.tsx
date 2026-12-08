@@ -25,7 +25,26 @@ function createDraftChannel(): DraftChannel {
   };
 }
 
-type AssistantContextValue = { store: AssistantStore; controller: AssistantController; drafts: DraftChannel };
+/** "Show this in the assistant": the assistant switches to the conversation before the target is looked up. */
+type RevealChannel = { notify: () => void; subscribe: (listener: () => void) => () => void };
+
+function createRevealChannel(): RevealChannel {
+  const listeners = new Set<() => void>();
+  return {
+    notify: () => listeners.forEach((listener) => listener()),
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
+type AssistantContextValue = {
+  store: AssistantStore;
+  controller: AssistantController;
+  drafts: DraftChannel;
+  reveals: RevealChannel;
+};
 
 const AssistantContext = createContext<AssistantContextValue | null>(null);
 
@@ -36,7 +55,7 @@ const AssistantContext = createContext<AssistantContextValue | null>(null);
 export function AssistantProvider({ children, store: injected }: { children: ReactNode; store?: AssistantStore }) {
   const [value] = useState<AssistantContextValue>(() => {
     const store = injected ?? createAssistantStore();
-    return { store, controller: createAssistantController(store), drafts: createDraftChannel() };
+    return { store, controller: createAssistantController(store), drafts: createDraftChannel(), reveals: createRevealChannel() };
   });
 
   // Save when the tab hides (mobile often skips pagehide), and stop the stream on unmount.
@@ -104,16 +123,23 @@ export function useDraftRequests(onRequest: (draft: DraftRequest) => void) {
   useEffect(() => drafts.subscribe(onRequest), [drafts, onRequest]);
 }
 
+/** For the assistant: be told when a page asks to show something in the conversation. */
+export function useRevealRequests(onReveal: () => void) {
+  const { reveals } = useAssistantContext();
+  useEffect(() => reveals.subscribe(onReveal), [reveals, onReveal]);
+}
+
 /**
  * For the shell: show where a citation comes from in the assistant. Opens the
  * assistant beside the page (floating on narrow screens), scrolls to the
  * coaching row or quoted moment, moves focus there and flashes it once.
  */
 export function useRevealInAssistant() {
-  const { controller } = useAssistantContext();
+  const { controller, reveals } = useAssistantContext();
   return useCallback((citation: Citation) => {
     const narrow = window.matchMedia(NARROW_QUERY).matches;
     controller.setForm(narrow ? "inline" : "panel");
+    reveals.notify();
     // Two frames: one for React to render the new form (and drop `inert`), one for layout.
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const target = document.getElementById(citationTargetId(citation));
@@ -122,7 +148,7 @@ export function useRevealInAssistant() {
       target.focus({ preventScroll: true });
       flash(target);
     }));
-  }, [controller]);
+  }, [controller, reveals]);
 }
 
 const flashTimers = new WeakMap<HTMLElement, number>();

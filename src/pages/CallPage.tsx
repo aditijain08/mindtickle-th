@@ -89,7 +89,7 @@ export function CallPage({ id, t }: CallPageProps) {
         {citedLines > 0 ? (
           <a className="cited-count" href={href({ name: "call", id, t: firstCited })}>
             <Icons.sparkles data-icon="inline-start" aria-hidden="true" />
-            {citedLines} {citedLines === 1 ? "line" : "lines"} cited by the assistant
+            {citedLines} {citedLines === 1 ? "line" : "lines"} used as evidence
           </a>
         ) : null}
         <AskHint prompt={PAGE_PROMPTS.summary} label="Summarise this call" />
@@ -138,10 +138,10 @@ export function CallPage({ id, t }: CallPageProps) {
                             type="button"
                             className="cite-badge"
                             onClick={() => reveal(citation)}
-                            aria-label={`Cited for ${citation.reason}. Show in assistant`}
+                            aria-label={`Evidence for “${citation.reason}”. Show the claim in the assistant`}
                           >
                             <Icons.sparkles data-icon="inline-start" aria-hidden="true" />
-                            <span>Cited · {citation.reason}</span>
+                            <span>Evidence for “{citation.reason}”</span>
                           </button>
                         ))}
                       </span>

@@ -13,6 +13,8 @@ type ComposerProps = {
   onOpen: (reason: "focus" | "click") => void;
   /** A question a page asked to type in ("Ask about this"). Each new `key` replaces the draft. */
   prefill?: DraftRequest;
+  /** Overrides the placeholder, e.g. "Ask about this call" beside a call. */
+  placeholder?: string;
 };
 
 /**
@@ -20,7 +22,7 @@ type ComposerProps = {
  * it stays where it was and the conversation card grows above it.
  */
 export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Composer(
-  { isOpen, isLive, conversationTitle, onAsk, onStop, onOpen, prefill },
+  { isOpen, isLive, conversationTitle, onAsk, onStop, onOpen, prefill, placeholder: placeholderOverride },
   inputRef,
 ) {
   const [draft, setDraft] = useState("");
@@ -31,11 +33,11 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
   }, [prefill?.key]); // eslint-disable-line react-hooks/exhaustive-deps -- a new request is a new key
   const hasConversation = conversationTitle !== undefined;
 
-  const placeholder = !hasConversation
+  const placeholder = placeholderOverride ?? (!hasConversation
     ? "Ask about your team, calls or deals"
     : isOpen
       ? "Ask a follow-up"
-      : `Continue: ${conversationTitle}`;
+      : `Continue: ${conversationTitle}`);
 
   function submit(event: FormEvent) {
     event.preventDefault();

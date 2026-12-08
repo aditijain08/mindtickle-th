@@ -5,7 +5,7 @@ import {
   useAssistantState,
   useCitationsFor,
   useDraftRequests,
-  useRevealInAssistant,
+  useRevealRequests,
   type DraftRequest,
 } from "./assistant/AssistantProvider";
 import { sourcesOf, type Citation } from "./assistant/citations";
@@ -14,7 +14,8 @@ import { Composer } from "./assistant/components/Composer";
 import { ConversationList } from "./assistant/components/ConversationList";
 import { LiveRegion } from "./assistant/components/LiveRegion";
 import { MomentStepper } from "./assistant/components/MomentStepper";
-import { OnThisCall } from "./assistant/components/OnThisCall";
+import { CallView } from "./assistant/components/CallView";
+import { findCall } from "../mock/calls";
 import { SurfaceHeader } from "./assistant/components/SurfaceHeader";
 import { Thread } from "./assistant/components/Thread";
 import { ZeroState } from "./assistant/components/ZeroState";
@@ -22,6 +23,7 @@ import { currentConversation, isLive } from "./assistant/reducer";
 import type { Conversation, EvidenceSource, Feedback, Form, SheetSize } from "./assistant/types";
 import { NARROW_QUERY, useMediaQuery } from "./assistant/usePrefersReducedMotion";
 import "./assistant/assistant.css";
+import { Icons } from "./icons";
 import { href, type Route } from "./shell/router";
 
 type AssistantExperienceProps = {
@@ -46,7 +48,6 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
   const conversation = useAssistantState(currentConversation);
   const conversations = useAssistantState((state) => state.conversations);
   const actions = useAssistantActions();
-  const reveal = useRevealInAssistant();
   const isNarrow = useMediaQuery(NARROW_QUERY);
   const callCitations = useCitationsFor(route.name === "call" ? route.id : undefined);
 
@@ -54,8 +55,9 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
   const inputRef = useRef<HTMLInputElement>(null);
   const [announcement, setAnnouncement] = useState<{ message: string; key: number }>();
   const enteredFrom = useEnteredFrom(form);
-  // The conversation (or zero state), or the list of all conversations. Local: it resets when the assistant closes.
-  const [view, setView] = useState<"thread" | "list">("thread");
+  // What the surface shows: the conversation (or zero state), the list of all conversations, or, beside a call,
+  // what the assistant found on that call. Local: it resets when the assistant closes.
+  const [view, setView] = useState<"thread" | "list" | "call">("thread");
 
   const isOpen = form !== "collapsed";
   const isPanel = form === "panel";
@@ -68,6 +70,11 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
   const turns = conversation?.turns ?? [];
   const lastTurn = turns[turns.length - 1];
   const isAnswering = lastTurn ? isLive(lastTurn) : false;
+
+  // The call view needs a call on screen, a conversation to report on, and room beside or below the page.
+  const call = route.name === "call" ? findCall(route.id) : undefined;
+  const callViewAvailable = !!call && !!conversation && (isPanel || isSheet);
+  const shownView = view === "call" && !callViewAvailable ? "thread" : view;
 
   const announce = (message: string) => setAnnouncement({ message, key: Date.now() });
 
@@ -128,6 +135,18 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
     if (moment && !(route.name === "call" && route.id === moment.callId)) actions.clearSource();
   }, [routeKey]); // keyed on the page only, on purpose
 
+  // Arriving on a call the conversation cites, with the assistant beside the page, shows what it found there.
+  // A call it never mentions keeps the conversation (the "On this call" link still offers the call view).
+  const hasCallFindings = callViewAvailable && callCitations.length > 0;
+  const hasCallFindingsRef = useRef(hasCallFindings);
+  hasCallFindingsRef.current = hasCallFindings;
+  useEffect(() => {
+    if (hasCallFindingsRef.current) setView((current) => (current === "thread" ? "call" : current));
+  }, [routeKey]); // keyed on the page only, on purpose
+
+  // A page asked to show something in the conversation (a citation badge): switch to it.
+  useRevealRequests(useCallback(() => setView("thread"), []));
+
   // The panel needs room. If the window narrows while it is open, float instead.
   useEffect(() => {
     if (isNarrow && isPanel) actions.setForm("inline");
@@ -144,6 +163,9 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
   function toggleForm() {
     const next: Form = isPanel ? "inline" : "panel";
     actions.setForm(next);
+    // Beside a call it has findings on, the panel shows that call; floating is the general assistant. The list stays.
+    const citesThisCall = !!call && !!conversation && callCitations.length > 0;
+    setView((current) => (current === "list" ? current : next === "panel" && citesThisCall ? "call" : "thread"));
     announce(next === "panel" ? "Assistant moved beside the page." : "Assistant is floating again.");
   }
 
@@ -154,6 +176,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
    */
   function openSource(turnId: string, moments: EvidenceSource[], index: number) {
     actions.openSource(turnId, moments, index);
+    setView("call");
     if (isNarrow) {
       setSheetSize("half");
       announce("Showing the call above. The assistant is at half height.");
@@ -175,12 +198,22 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
     announce(`Moment ${index + 1} of ${activeSource.moments.length}: ${moment.callTitle}, ${moment.timestamp}.`);
   }
 
-  // From the "On this call" list: go to the line, start stepping from it, and show its claim in the thread.
+  // From the call view: the link goes to the line; step through that answer's moments from there.
   function openCitation(citation: Citation) {
     const turn = turns.find((candidate) => candidate.id === citation.turnId);
     const moments = sourcesOf(turn?.artifact);
     if (moments.length > 0) actions.openSource(citation.turnId, moments, indexOfSource(moments, citation));
-    reveal(citation);
+    // The line shows above the sheet, so a full-height sheet drops to half.
+    if (isSheet && sheetSize === "full") {
+      setSheetSize("half");
+      announce("Showing the line above. The assistant is at half height.");
+    }
+  }
+
+  function showCallView() {
+    setView("call");
+    announce(`What the assistant found on ${call?.title ?? "this call"}.`);
+    requestAnimationFrame(() => document.getElementById("assistant-title")?.focus());
   }
 
   function ask(prompt: string, askedOn: Route = route) {
@@ -193,10 +226,12 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
   /**
    * Escape rule: one step per press, innermost first. Esc never deletes the conversation.
    * 1. an answer is streaming → stop it (any form)
-   * 2. inline → collapse to the input
-   * 3. panel → hand focus back to the page (the cited line, else the page heading);
+   *    (layers that handle Esc themselves close first: delete confirm, feedback form)
+   * 2. the conversations list or the call view → back to the conversation
+   * 3. inline → collapse to the input
+   * 4. panel → hand focus back to the page (the cited line, else the page heading);
    *    the panel stays, because it sits beside the page rather than over it
-   * Narrow screens (sheet): 2 becomes full → half → collapsed.
+   * Narrow screens (sheet): 3 becomes full → half → collapsed.
    */
   function onKeyDown(event: { key: string; defaultPrevented: boolean; preventDefault(): void }) {
     if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -205,7 +240,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
       actions.stop();
       return;
     }
-    if (view === "list") {
+    if (shownView === "list" || shownView === "call") {
       event.preventDefault();
       backToThread();
       return;
@@ -233,11 +268,16 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
   }
 
   // Leave the list without choosing: back where Jordan was, on the button that opened the list.
+  // Back from the list or the call view, landing on the control that leads there again.
   function backToThread() {
+    const from = shownView;
     setView("thread");
     requestAnimationFrame(() => {
-      const back = rootRef.current?.querySelector<HTMLElement>(".assistant-back");
-      (back ?? inputRef.current)?.focus({ preventScroll: true });
+      const root = rootRef.current;
+      const target =
+        (from === "call" ? root?.querySelector<HTMLElement>(".call-link") : null) ??
+        root?.querySelector<HTMLElement>(".assistant-back");
+      (target ?? inputRef.current)?.focus({ preventScroll: true });
     });
   }
 
@@ -362,11 +402,11 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
       >
         <div className="assistant-surface-inner">
           <SurfaceHeader
-            title={view === "list" ? "Conversations" : conversation?.title ?? "AI Assistant"}
+            title={shownView === "list" ? "Conversations" : shownView === "call" ? "This call" : conversation?.title ?? "AI Assistant"}
             form={form}
-            view={view}
+            view={shownView}
             hasConversations={conversations.length > 0}
-            canStartNew={!!conversation || view === "list"}
+            canStartNew={!!conversation || shownView === "list"}
             onShowList={showList}
             onBack={backToThread}
             onNewConversation={startNewConversation}
@@ -385,7 +425,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
               }}
             />
           ) : null}
-          {view === "list" ? (
+          {shownView === "list" ? (
             <ConversationList
               conversations={conversations}
               currentId={conversation?.id ?? null}
@@ -406,19 +446,29 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
                 announce(`Deleted “${title}”.`);
               }}
             />
-          ) : (
-            <>
-              {isPanel ? <OnThisCall citations={callCitations} onOpen={openCitation} /> : null}
-              {conversation ? <Thread turns={turns} isOpen={isOpen} onAsk={ask} onOpenSource={openSource} onFeedback={giveFeedback} /> : (
-                <ZeroState
-                  route={route}
-                  recent={mostRecentActive(conversations)}
-                  onAsk={ask}
-                  onContinue={openConversation}
-                />
-              )}
-            </>
-          )}
+          ) : null}
+          {shownView === "call" && call ? (
+            <CallView call={call} citations={callCitations} turns={turns} onOpenCitation={openCitation} onAsk={ask} />
+          ) : null}
+          {shownView === "thread" && callViewAvailable && call ? (
+            <button className="call-link" type="button" onClick={showCallView}>
+              <Icons.sparkles data-icon="inline-start" aria-hidden="true" />
+              <span className="call-link-text">
+                <span className="call-link-label">On this call</span>
+                <span className="call-link-title">{call.title}</span>
+              </span>
+              <Icons.chevronRight data-icon="inline-end" aria-hidden="true" />
+            </button>
+          ) : null}
+          {/* The thread stays mounted behind the list and the call view, so its scroll position and any
+              half-written feedback survive a look elsewhere. */}
+          {conversation ? (
+            <div className="assistant-thread-slot" hidden={shownView !== "thread"}>
+              <Thread turns={turns} isOpen={isOpen} onAsk={ask} onOpenSource={openSource} onFeedback={giveFeedback} />
+            </div>
+          ) : shownView === "thread" ? (
+            <ZeroState route={route} recent={mostRecentActive(conversations)} onAsk={ask} onContinue={openConversation} />
+          ) : null}
         </div>
       </section>
 
@@ -428,6 +478,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
         isLive={isAnswering}
         conversationTitle={conversation?.title}
         prefill={prefill}
+        placeholder={isOpen && shownView === "call" ? "Ask about this call" : undefined}
         onAsk={ask}
         onStop={() => {
           actions.stop();

@@ -4,13 +4,13 @@ import type { Form } from "../types";
 type SurfaceHeaderProps = {
   title: string;
   form: Form;
-  /** The conversation (or the zero state), or the list of all conversations. */
-  view: "thread" | "list";
+  /** The conversation (or the zero state), the list of all conversations, or the call beside it. */
+  view: "thread" | "list" | "call";
   /** There are conversations to go back to: shows the ← button. */
   hasConversations: boolean;
   canStartNew: boolean;
   onShowList: () => void;
-  /** From the list, back to the conversation (or the zero state) without choosing. */
+  /** From the list or the call view, back to the conversation (or the zero state). */
   onBack: () => void;
   onNewConversation: () => void;
   /** Inline ⇄ panel. One button whose label flips, so focus stays on it when the form changes. */
@@ -24,8 +24,14 @@ export function SurfaceHeader({
   const isPanel = form === "panel";
   return (
     <header className="assistant-header">
-      {view === "list" ? (
-        <button className="icon-button assistant-back" type="button" aria-label="Back" title="Back" onClick={onBack}>
+      {view !== "thread" ? (
+        <button
+          className="icon-button assistant-back"
+          type="button"
+          aria-label={view === "call" ? "Back to conversation" : "Back"}
+          title={view === "call" ? "Back to conversation" : "Back"}
+          onClick={onBack}
+        >
           <Icons.arrowLeft data-icon="inline-only" />
         </button>
       ) : hasConversations ? (
