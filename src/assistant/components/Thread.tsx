@@ -1,11 +1,10 @@
-import { Fragment, useLayoutEffect, useRef } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
+import { Icons } from "../../icons";
+import { prefersReducedMotion, scrollBehavior } from "../usePrefersReducedMotion";
 import type { EvidenceSource, Turn } from "../types";
 import type { Route } from "../../shell/router";
 import { whenLabel } from "./HistoryMenu";
 import { TurnView } from "./TurnView";
-
-/** How close to the bottom counts as "following along". */
-const FOLLOW_THRESHOLD = 96;
 
 /** A pause this long between questions reads as "came back later", and gets a divider. */
 const RESUME_GAP_MS = 30 * 60 * 1000;
@@ -23,63 +22,107 @@ type ThreadProps = {
 };
 
 /**
- * The scrolling list of turns. It follows a streaming answer only while Jordan
- * is already at the bottom, so scrolling up to reread is never interrupted.
+ * The scrolling list of turns. A new question is pinned near the top and its
+ * answer fills in below it, so Jordan reads from the start without scrolling
+ * back up. The latest turn is at least one thread-height tall (CSS, via
+ * --thread-h), which is what lets the question reach the top. When the answer
+ * runs past the bottom, a "More below" button says so.
  * Deliberately not role="log": that would be a live region and read every chunk.
  */
 export function Thread({ turns, isOpen, onAsk, onOpenSource }: ThreadProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const isFollowing = useRef(true);
   const last = turns[turns.length - 1];
+  const lastId = last?.id;
+  const conversationKey = turns[0]?.id;
+  const [moreBelow, setMoreBelow] = useState(false);
 
-  // A new question always jumps to the bottom; opening the panel lands on the latest turn.
-  useLayoutEffect(() => {
-    isFollowing.current = true;
+  const measureMoreBelow = () => {
     const element = scrollRef.current;
-    if (element) element.scrollTop = element.scrollHeight;
-  }, [last?.id, isOpen]);
+    if (element) setMoreBelow(element.scrollHeight - element.scrollTop - element.clientHeight > 24);
+  };
 
-  // While streaming, keep up with new content if Jordan has not scrolled away. Instant on purpose:
-  // a smooth scroll emits in-between positions that would read as "Jordan scrolled up". New text
-  // already fades in, so the jump is not felt.
+  // Keep --thread-h in step with the inner (unpadded) height of the thread.
   useLayoutEffect(() => {
     const element = scrollRef.current;
-    if (!element || !isFollowing.current) return;
-    element.scrollTop = element.scrollHeight;
-  }, [last?.text, last?.steps.length, last?.phase, last?.artifact, last?.suggestions]);
+    if (!element) return;
+    const update = () => {
+      const style = getComputedStyle(element);
+      const inner = element.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      element.style.setProperty("--thread-h", `${Math.max(0, inner)}px`);
+      measureMoreBelow();
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  // Land on the latest question: glide there after asking; jump there when the assistant opens
+  // or another conversation is opened.
+  const shown = useRef<{ conversation?: string; turn?: string }>({});
+  useLayoutEffect(() => {
+    const element = scrollRef.current;
+    const turn = element?.querySelector<HTMLElement>('.turn[data-latest="true"]');
+    if (!element || !turn || !isOpen) return;
+    const previous = shown.current;
+    const isNewQuestion =
+      previous.conversation === conversationKey && previous.turn !== undefined && previous.turn !== lastId;
+    shown.current = { conversation: conversationKey, turn: lastId };
+    const top = turn.offsetTop - parseFloat(getComputedStyle(element).paddingTop);
+    element.scrollTo({
+      top,
+      behavior: isNewQuestion ? scrollBehavior(prefersReducedMotion()) : "auto",
+    });
+  }, [lastId, conversationKey, isOpen]);
+
+  // The answer grows while streaming: re-check whether it now runs past the bottom.
+  useLayoutEffect(measureMoreBelow, [last?.text, last?.steps.length, last?.phase, last?.artifact, last?.suggestions]);
+
+  function showMore() {
+    const element = scrollRef.current;
+    element?.scrollBy({
+      top: element.clientHeight * 0.8,
+      behavior: scrollBehavior(prefersReducedMotion()),
+    });
+  }
 
   return (
-    <div
-      ref={scrollRef}
-      className="assistant-thread"
-      tabIndex={0}
-      aria-label="Conversation"
-      onScroll={(event) => {
-        const element = event.currentTarget;
-        isFollowing.current = element.scrollHeight - element.scrollTop - element.clientHeight < FOLLOW_THRESHOLD;
-      }}
-    >
-      {turns.map((turn, index) => {
-        const previous = turns[index - 1];
-        const resumed = previous && turn.startedAt - (previous.endedAt ?? previous.startedAt) > RESUME_GAP_MS;
-        // A thread that began before today says when, so the first answer is read as dated.
-        const startedBeforeToday = !previous && turn.startedAt < startOfToday();
-        return (
-          <Fragment key={turn.id}>
-            {startedBeforeToday ? (
-              <p className="thread-divider">
-                <span>{whenLabel(turn.startedAt)}</span>
-              </p>
-            ) : null}
-            {resumed ? (
-              <p className="thread-divider">
-                <span>Picked up again · {whenLabel(turn.startedAt)}</span>
-              </p>
-            ) : null}
-            <TurnView turn={turn} isLatest={turn === last} onAsk={onAsk} onOpenSource={onOpenSource} />
-          </Fragment>
-        );
-      })}
+    <div className="assistant-thread-wrap">
+      <div
+        ref={scrollRef}
+        className="assistant-thread"
+        tabIndex={0}
+        aria-label="Conversation"
+        onScroll={measureMoreBelow}
+      >
+        {turns.map((turn, index) => {
+          const previous = turns[index - 1];
+          const resumed = previous && turn.startedAt - (previous.endedAt ?? previous.startedAt) > RESUME_GAP_MS;
+          // A thread that began before today says when, so the first answer is read as dated.
+          const startedBeforeToday = !previous && turn.startedAt < startOfToday();
+          return (
+            <Fragment key={turn.id}>
+              {startedBeforeToday ? (
+                <p className="thread-divider">
+                  <span>{whenLabel(turn.startedAt)}</span>
+                </p>
+              ) : null}
+              {resumed ? (
+                <p className="thread-divider">
+                  <span>Picked up again · {whenLabel(turn.startedAt)}</span>
+                </p>
+              ) : null}
+              <TurnView turn={turn} isLatest={turn === last} onAsk={onAsk} onOpenSource={onOpenSource} />
+            </Fragment>
+          );
+        })}
+      </div>
+      {moreBelow ? (
+        <button className="thread-more" type="button" tabIndex={-1} onClick={showMore}>
+          <Icons.chevronDown aria-hidden="true" />
+          More below
+        </button>
+      ) : null}
     </div>
   );
 }

@@ -243,6 +243,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
       data-form={isSheet ? "sheet" : form}
       data-sheet={isSheet ? sheetSize : undefined}
       data-open={isOpen}
+      data-thread={conversation ? true : undefined}
       data-entered-from={enteredFrom ?? undefined}
       role={isModal ? "dialog" : undefined}
       aria-modal={isModal || undefined}

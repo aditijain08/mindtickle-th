@@ -41,7 +41,7 @@ export function SourceChip({ turnId, source, onOpen }: SourceChipProps) {
         if (isPlainClick(event)) onOpen();
       }}
     >
-      <Icons.play data-icon="inline-start" aria-hidden="true" />
+      <Icons.transcript data-icon="inline-start" aria-hidden="true" />
       <span className="source-chip-account">{accountOf(source.callTitle)}</span>
       <span className="source-chip-meta">
         {formatShortDate(source.date)} · {source.timestamp}

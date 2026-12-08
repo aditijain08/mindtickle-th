@@ -1,4 +1,5 @@
 import {
+  TextQuote,
   ArrowLeft,
   ArrowUp,
   Check,
@@ -6,7 +7,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   BriefcaseBusiness,
   CircleHelp,
   House,
@@ -15,7 +15,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Phone,
-  Play,
   PanelBottom,
   RotateCcw,
   PanelRight,
@@ -31,6 +30,7 @@ import {
 } from "lucide-react";
 
 export const Icons = {
+  transcript: TextQuote,
   arrowLeft: ArrowLeft,
   arrowUp: ArrowUp,
   check: Check,
@@ -39,7 +39,6 @@ export const Icons = {
   chevronDown: ChevronDown,
   chevronLeft: ChevronLeft,
   chevronRight: ChevronRight,
-  chevronUp: ChevronUp,
   close: X,
   newChat: SquarePen,
   panelBottom: PanelBottom,
@@ -54,7 +53,6 @@ export const Icons = {
   panelClose: PanelLeftClose,
   panelOpen: PanelLeftOpen,
   phone: Phone,
-  play: Play,
   search: Search,
   settings: Settings,
   shield: Shield,

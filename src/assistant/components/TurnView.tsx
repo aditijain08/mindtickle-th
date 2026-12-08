@@ -29,7 +29,7 @@ export function TurnView({ turn, isLatest, onAsk, onOpenSource }: TurnViewProps)
   const openSource = (list: EvidenceSource[], index: number) => onOpenSource(turn.id, list, index);
 
   return (
-    <article className="turn" aria-labelledby={promptId} data-phase={turn.phase}>
+    <article className="turn" aria-labelledby={promptId} data-phase={turn.phase} data-latest={isLatest || undefined}>
       <div className="turn-question">
         {askedOnPage ? <p className="turn-context">Asked on {routeLabel(turn.askedOn)}</p> : null}
         <p className="turn-prompt" id={promptId}>

@@ -1,6 +1,6 @@
 /*
- * AI Assistant. One object: the composer is always the bottom edge, and the
- * surface grows up out of it. State is exposed as data attributes
+ * AI Assistant. Collapsed it is just the input. Open, the conversation card
+ * grows up out of the input and sits above it as its own card. State is exposed as data attributes
  * (data-form, data-open, data-phase, data-state) and all motion keys off them.
  * Reduced-motion alternatives are at the end of this file.
  */
@@ -14,27 +14,21 @@
   transform: translateX(-50%);
   display: flex; flex-direction: column;
   width: min(var(--assistant-w), calc(100vw - var(--sidebar-w) - 3rem));
-  background: var(--background);
-  border-radius: var(--assistant-pill-radius);
-  box-shadow: 0 0 0 1px color-mix(in oklch, var(--accent) 14%, transparent), var(--shadow-md);
-  transition:
-    width var(--duration-panel) var(--ease-out),
-    border-radius var(--duration-panel) var(--ease-out),
-    box-shadow var(--duration-base) var(--ease-out);
+  transition: width var(--duration-panel) var(--ease-out);
 }
 .assistant[data-open="true"] {
   width: min(var(--assistant-open-w), calc(100vw - var(--sidebar-w) - 3rem));
-  border-radius: 1.25rem;
-  box-shadow: 0 0 0 1px var(--border), var(--shadow-lg);
 }
-.assistant[data-open="false"]:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; }
 
 /* ---------- Surface: grows from 0 to content height (capped) ---------- */
 .assistant-surface {
-  display: grid; grid-template-rows: 0fr;
-  transition: grid-template-rows var(--duration-panel) var(--ease-out);
+  display: grid; grid-template-rows: 0fr; overflow: hidden;
+  background: var(--background); border-radius: 1.25rem;
+  box-shadow: 0 0 0 1px var(--border), var(--shadow-lg);
+  opacity: 0;
+  transition: grid-template-rows var(--duration-panel) var(--ease-out), opacity var(--duration-base) var(--ease-out);
 }
-.assistant[data-open="true"] .assistant-surface { grid-template-rows: 1fr; }
+.assistant[data-open="true"] .assistant-surface { grid-template-rows: 1fr; opacity: 1; }
 .assistant-surface-inner {
   min-height: 0; overflow: hidden;
   display: flex; flex-direction: column;
@@ -141,35 +135,26 @@
 .chunk { animation: assistant-chunk-in var(--duration-base) var(--ease-out) both; }
 
 /* ---------- Zero state ---------- */
-.zero-state { padding: 1.25rem; display: grid; gap: 0.75rem; }
+.zero-state { padding: 1.25rem; display: grid; gap: 0.875rem; }
+.zero-state .suggestions { margin: 0; }
 .zero-state-lead { margin: 0; color: var(--text-secondary); }
-.prompt-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
-.prompt-button {
-  display: flex; align-items: center; gap: 0.625rem; width: 100%;
-  padding: 0.625rem 0.75rem; border: 0; border-radius: var(--radius-lg);
-  background: transparent; text-align: left;
-}
-.prompt-button svg { width: 15px; height: 15px; color: var(--accent); }
-.prompt-button:hover { background: var(--muted); }
 
 /* ---------- Composer ---------- */
 .assistant-composer {
   flex: none; display: flex; align-items: center; gap: 0.5rem;
   height: 3.25rem; padding: 0 0.375rem 0 0.75rem;
+  background: var(--background); border-radius: var(--assistant-pill-radius);
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--accent) 14%, transparent), var(--shadow-md);
   transition: margin var(--duration-panel) var(--ease-out);
 }
+.assistant-composer:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; }
 .assistant-composer input {
   flex: 1; min-width: 0; height: 100%;
   border: 0; outline: 0; background: transparent; font-size: 1rem;
   text-overflow: ellipsis;
 }
 .assistant-composer input::placeholder { color: var(--text-secondary); opacity: 1; }
-.assistant-composer > .icon-button:first-child { margin-left: -0.375rem; }
-.assistant[data-open="true"] .assistant-composer {
-  margin: 0.5rem; height: 3rem;
-  border: 1px solid var(--border); border-radius: var(--radius-full);
-}
-.assistant[data-open="true"] .assistant-composer:focus-within { outline: 2px solid var(--ring); outline-offset: 1px; }
+.assistant[data-open="true"] .assistant-composer { margin-top: 0.5rem; }
 .icon-button.primary:disabled { background: var(--muted); color: var(--text-secondary); cursor: default; }
 .stop-icon { fill: currentColor; width: 12px !important; height: 12px !important; }
 
@@ -198,6 +183,7 @@
   .assistant,
   .assistant-surface,
   .assistant-composer { transition: none; }
+  .assistant-surface { transition: opacity 120ms linear; }
   .assistant-surface-inner { transform: none; transition: opacity 120ms linear; transition-delay: 0ms; }
   .assistant[data-open="true"] .assistant-surface-inner { transition-delay: 0ms; }
   .thinking-pulse { animation: none; }
@@ -220,7 +206,7 @@
 }
 .suggestion svg { width: 14px; height: 14px; color: var(--accent); }
 .suggestion:hover { background: var(--accent-muted); border-color: color-mix(in oklch, var(--accent) 25%, transparent); }
-.suggestions li { animation: assistant-step-in var(--duration-slow) var(--ease-out) both; }
+.suggestions li { animation: assistant-step-in var(--duration-slow) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 60ms); }
 @media (prefers-reduced-motion: reduce) {
   .suggestion { transition: none; }
   .suggestions li { animation: none; }
@@ -228,7 +214,7 @@
 
 /* ---------- Coaching card ---------- */
 .coaching-card {
-  border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card);
+  border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface);
   box-shadow: var(--shadow-xs); overflow: hidden;
   animation: assistant-card-in var(--duration-slow) var(--ease-out) both;
 }
@@ -280,11 +266,11 @@
 .source-chip {
   display: inline-flex; align-items: center; gap: 0.375rem;
   padding: 0.1875rem 0.5rem 0.1875rem 0.375rem;
-  border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--secondary);
+  border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--background);
   font-size: 0.75rem; line-height: 1.4; white-space: nowrap;
   transition: background var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
 }
-.source-chip svg { width: 11px; height: 11px; color: var(--accent); fill: currentColor; }
+.source-chip svg { width: 12px; height: 12px; color: var(--accent); }
 .source-chip-account { font-weight: 500; }
 .source-chip-meta { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .source-chip:hover { background: var(--accent-muted); border-color: color-mix(in oklch, var(--accent) 25%, transparent); }
@@ -295,7 +281,7 @@
 .moment-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
 .moment {
   display: grid; gap: 0.5rem; padding: 0.75rem 0.875rem;
-  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card);
+  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
   animation: assistant-step-in var(--duration-slow) var(--ease-out) both;
   animation-delay: calc(var(--i) * 90ms + 80ms);
 }
@@ -305,11 +291,16 @@
 .moment-speaker { font-size: 0.75rem; color: var(--text-secondary); }
 
 /* ---------- Sources strip ---------- */
-.sources-strip { font-size: 0.8125rem; }
+.sources-strip {
+  font-size: 0.8125rem; align-self: flex-start; max-width: 100%;
+  padding: 0.25rem 0.625rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
+}
+.sources-strip[open] { align-self: stretch; padding-bottom: 0.5rem; }
 .sources-strip summary {
   display: inline-flex; align-items: center; gap: 0.375rem; cursor: pointer; list-style: none;
   margin-left: -0.375rem; padding: 0.25rem 0.375rem; border-radius: var(--radius-md);
 }
+.sources-strip summary:focus-visible { outline-offset: 0; }
 .sources-strip summary::-webkit-details-marker { display: none; }
 .sources-chevron { width: 14px; height: 14px; color: var(--text-secondary); transition: transform var(--duration-base) var(--ease-out); }
 .sources-strip[open] .sources-chevron { transform: rotate(180deg); }
@@ -474,7 +465,6 @@
   .assistant[data-form="sheet"] .assistant-surface-inner { max-height: none; height: 100%; opacity: 1; transform: none; transition: none; }
   .assistant[data-form="sheet"] .assistant-header { padding-top: 0.25rem; }
   .assistant[data-form="sheet"] .moment-stepper { padding-left: 0.75rem; }
-  .assistant[data-form="sheet"] .assistant-composer { margin: 0.5rem 0.75rem 0.75rem; }
   /* Room at the end of the page so the last transcript lines can scroll above the half sheet. */
   :root[data-assistant-sheet="half"] .main::after { height: 48dvh; }
 }
@@ -499,3 +489,41 @@
   .assistant-scrim { animation: none; }
   .sheet-handle span { transition: none; }
 }
+
+/* ---------- Floating: two cards ----------
+ * The conversation card sits above the input with a small gap; with a
+ * conversation it keeps one height, so a new question can sit at its top
+ * while the answer fills in below.
+ */
+.assistant[data-form="inline"][data-thread] .assistant-surface-inner { height: min(68vh, 40rem); }
+
+/* Beside the page and in the sheet: conversation on white, input on a grey band below it. */
+.assistant[data-form="panel"],
+.assistant[data-form="sheet"] { background: var(--surface); }
+.assistant[data-form="panel"] .assistant-surface,
+.assistant[data-form="sheet"] .assistant-surface { border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--border); }
+.assistant[data-form="sheet"] .sheet-handle { background: var(--background); }
+.assistant[data-form="panel"] .assistant-composer,
+.assistant[data-form="sheet"] .assistant-composer { margin: 0.75rem; height: 3rem; box-shadow: 0 0 0 1px var(--border); }
+
+/* The open thread's latest turn is at least one thread-height tall (--thread-h is set from
+ * the thread's inner height), so its question can be pinned to the top. Only while open:
+ * the surface then has a fixed height, so the measurement cannot feed back into itself. */
+.assistant-thread { position: relative; }
+.assistant[data-open="true"] .turn[data-latest="true"] { min-height: var(--thread-h, 0px); }
+
+/* "More below": shown when the answer runs past the bottom of the thread. It sits outside the
+ * scroller, so showing it never changes the scroll height. */
+.assistant-thread-wrap { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.thread-more {
+  position: absolute; bottom: 0.75rem; left: 50%; transform: translateX(-50%); z-index: 1;
+  display: inline-flex; align-items: center; gap: 0.375rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--border); border-radius: var(--radius-full);
+  background: var(--background); box-shadow: var(--shadow-md);
+  font-size: 0.8125rem; font-weight: 500; white-space: nowrap;
+  animation: assistant-fade var(--duration-base) var(--ease-out);
+}
+.thread-more svg { width: 14px; height: 14px; }
+.thread-more:hover { background: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .thread-more { animation: none; } }

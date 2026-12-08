@@ -8,13 +8,13 @@ type ComposerProps = {
   conversationTitle?: string;
   onAsk: (prompt: string) => void;
   onStop: () => void;
-  /** Open the assistant without asking (click on the input, or the expand button). */
+  /** Open the assistant without asking (a click on the input, or Enter while it is empty). */
   onOpen: (reason: "focus" | "click") => void;
 };
 
 /**
- * The input. It is always mounted: collapsed it is the whole assistant, open it
- * is the bottom edge of the same object, so the panel grows out of it.
+ * The input. It is always mounted: collapsed it is the whole assistant; open,
+ * it stays where it was and the conversation card grows above it.
  */
 export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Composer(
   { isOpen, isLive, conversationTitle, onAsk, onStop, onOpen },
@@ -39,18 +39,6 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
 
   return (
     <form className="assistant-composer" aria-label="AI Assistant" onSubmit={submit}>
-      {hasConversation && !isOpen ? (
-        <button
-          className="icon-button"
-          type="button"
-          aria-label="Show conversation"
-          aria-expanded={false}
-          aria-controls="assistant-surface"
-          onClick={() => onOpen("click")}
-        >
-          <Icons.chevronUp data-icon="inline-only" />
-        </button>
-      ) : null}
       <label className="sr-only" htmlFor="assistant-prompt">
         {hasConversation ? "Ask a follow-up" : "Ask AI Assistant anything"}
       </label>
@@ -63,7 +51,20 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
         onChange={(event) => setDraft(event.target.value)}
         onFocus={() => onOpen("focus")}
         onPointerDown={() => onOpen("click")}
+        onKeyDown={(event) => {
+          // Enter on an empty input brings back the conversation (there is no separate "show" button).
+          if (event.key === "Enter" && !draft.trim() && !isOpen && hasConversation) {
+            event.preventDefault();
+            onOpen("click");
+          }
+        }}
+        aria-describedby={hasConversation && !isOpen ? "assistant-prompt-hint" : undefined}
       />
+      {hasConversation && !isOpen ? (
+        <span id="assistant-prompt-hint" className="sr-only">
+          Press Enter to show the conversation.
+        </span>
+      ) : null}
       <button className="icon-button optional-action" type="button" aria-label="Voice input" disabled>
         <Icons.mic data-icon="inline-only" />
       </button>

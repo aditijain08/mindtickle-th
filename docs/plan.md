@@ -244,3 +244,20 @@ Shell side (reads AssistantProvider):
 - One design or motion decision I'm proud of
 - What I threw away (one direction with a screenshot; one AI output I rejected or redirected)
 - The first thing I'd improve next
+
+## Feedback v1 (build order)
+
+Decisions taken with the user:
+- Page questions get real answers: the mock gains a few prepared answers (e.g. a call summary built from that call's transcript), keeping the same stream contract.
+- On a call page the panel shows a **call view**: "This call · <account>", what the assistant found on it, cited moments, "Ask about this call" suggestions, and "← Back to: <conversation>". Floating shows the general assistant.
+- Voice is real dictation (Web Speech API), with a clear unavailable state where unsupported.
+- Past conversations are a **list view** behind a back arrow: "+" (icon-only) for new, Active, Archived (only when something is archived), archive and delete per row.
+
+Steps:
+1. **Read and look:** separate input card from the conversation; no ˄ chevron; light grey widget surfaces; starter prompts styled like follow-ups; transcript icon instead of play; the new question pins near the top and the answer fills below (no chasing the bottom).
+2. **Conversations list:** back arrow, list view, archive / unarchive / delete (with confirm), Active and Archived sections.
+3. **Feedback on answers:** 👍 / 👎 per answer; 👎 offers reasons; stored with the turn; announced.
+4. **Page-aware asking:** suggestions per page, "Continue: <last conversation>" in the zero state, mock answers for the new questions, "Ask about this" hints across the app.
+5. **Call view in the panel:** per-call summary, cited moments, call questions, back to conversation; clearer citation labels on the transcript.
+6. **Resizable panel:** drag edge and arrow keys, min/max, remembered.
+7. **Voice dictation.**
