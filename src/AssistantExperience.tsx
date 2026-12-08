@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import { useAssistantActions, useAssistantState, useCitationsFor, useRevealInAssistant } from "./assistant/AssistantProvider";
 import { sourcesOf, type Citation } from "./assistant/citations";
 import { indexOfSource } from "./assistant/components/ArtifactView";
@@ -10,7 +11,7 @@ import { SurfaceHeader } from "./assistant/components/SurfaceHeader";
 import { Thread } from "./assistant/components/Thread";
 import { ZeroState } from "./assistant/components/ZeroState";
 import { currentConversation, isLive } from "./assistant/reducer";
-import type { EvidenceSource, Form } from "./assistant/types";
+import type { EvidenceSource, Form, SheetSize } from "./assistant/types";
 import { NARROW_QUERY, useMediaQuery } from "./assistant/usePrefersReducedMotion";
 import "./assistant/assistant.css";
 import { href, type Route } from "./shell/router";
@@ -48,11 +49,36 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
 
   const isOpen = form !== "collapsed";
   const isPanel = form === "panel";
+  // On narrow screens the open assistant is a bottom sheet: half height keeps the page usable, full is modal.
+  const isSheet = isNarrow && isOpen;
+  const [chosenSheetSize, setSheetSize] = useState<SheetSize>("full");
+  // Before the first question there is only a short list of suggestions: half height is enough.
+  const sheetSize: SheetSize = conversation ? chosenSheetSize : "half";
+  const isModal = isSheet && sheetSize === "full";
   const turns = conversation?.turns ?? [];
   const lastTurn = turns[turns.length - 1];
   const isAnswering = lastTurn ? isLive(lastTurn) : false;
 
   const announce = (message: string) => setAnnouncement({ message, key: Date.now() });
+
+  // Tell the page a sheet is open (and how tall), so it can leave room for it and land cited lines above it.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (isSheet) root.dataset.assistantSheet = sheetSize;
+    else delete root.dataset.assistantSheet;
+    return () => {
+      delete root.dataset.assistantSheet;
+    };
+  }, [isSheet, sheetSize]);
+
+  // Full height is modal: the page behind is inert, and focus moves into the sheet if it was left on the page.
+  useEffect(() => {
+    if (!isModal) return;
+    const background = [...document.querySelectorAll<HTMLElement>(".sidebar, .main")];
+    background.forEach((element) => (element.inert = true));
+    if (!rootRef.current?.contains(document.activeElement)) inputRef.current?.focus({ preventScroll: true });
+    return () => background.forEach((element) => (element.inert = false));
+  }, [isModal]);
 
   // Reviewing ends when Jordan goes somewhere other than the call being reviewed. Runs on route changes only:
   // a chip click sets the moment first and navigates second, so it always arrives on a matching route.
@@ -72,6 +98,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
 
   function collapse() {
     actions.setForm("collapsed");
+    setSheetSize("full");
     inputRef.current?.focus({ preventScroll: true });
     announce("Assistant closed. Your conversation is kept.");
   }
@@ -85,13 +112,13 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
   /**
    * A citation was followed (the link itself navigates). The answer moves beside
    * the page so the transcript line is visible, and the moment list becomes the
-   * stepper. On narrow screens the assistant gets out of the way instead.
+   * stepper. On narrow screens the sheet drops to half height so the line shows above it.
    */
   function openSource(turnId: string, moments: EvidenceSource[], index: number) {
     actions.openSource(turnId, moments, index);
     if (isNarrow) {
-      actions.setForm("collapsed");
-      announce("Showing the call. Your conversation is kept.");
+      setSheetSize("half");
+      announce("Showing the call above. The assistant is at half height.");
     } else if (!isPanel) {
       actions.setForm("panel");
       announce("Assistant moved beside the page.");
@@ -104,6 +131,8 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
     const moment = activeSource.moments[index];
     if (!moment) return;
     actions.stepSource(delta);
+    // The moment shows above the sheet, so a full-height sheet drops to half.
+    if (isSheet) setSheetSize("half");
     navigate(href({ name: "call", id: moment.callId, t: moment.timestamp }));
     announce(`Moment ${index + 1} of ${activeSource.moments.length}: ${moment.callTitle}, ${moment.timestamp}.`);
   }
@@ -128,12 +157,18 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
    * 2. inline → collapse to the input
    * 3. panel → hand focus back to the page (the cited line, else the page heading);
    *    the panel stays, because it sits beside the page rather than over it
+   * Narrow screens (sheet): 2 becomes full → half → collapsed.
    */
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+  function onKeyDown(event: { key: string; defaultPrevented: boolean; preventDefault(): void }) {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     if (isAnswering) {
       event.preventDefault();
       actions.stop();
+      return;
+    }
+    if (isSheet && sheetSize === "full") {
+      event.preventDefault();
+      shrinkSheet();
       return;
     }
     if (form === "inline") {
@@ -147,6 +182,26 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
       (line ?? document.getElementById("page-title"))?.focus({ preventScroll: !!line });
     }
   }
+
+  function shrinkSheet() {
+    setSheetSize("half");
+    announce("Assistant at half height.");
+  }
+
+  // A half sheet sits over the page while focus is often on the page (e.g. on the cited line), so Escape
+  // there still applies the rule above. Keys pressed inside the assistant are handled by its own onKeyDown.
+  const onKeyDownRef = useRef(onKeyDown);
+  onKeyDownRef.current = onKeyDown;
+  useEffect(() => {
+    if (!isSheet) return;
+    const onDocumentKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.target instanceof Node && rootRef.current?.contains(event.target)) return;
+      if ((event.target as Element | null)?.closest?.(".history-menu")) return;
+      onKeyDownRef.current(event);
+    };
+    document.addEventListener("keydown", onDocumentKeyDown);
+    return () => document.removeEventListener("keydown", onDocumentKeyDown);
+  }, [isSheet]);
 
   // An empty assistant opened only to show suggestions closes again when Jordan moves on.
   useEffect(() => {
@@ -164,17 +219,55 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
     };
   }, [form, conversation, actions]);
 
-  const showStepper = isPanel && activeSource !== null;
+  // Full-height sheet is a modal dialog: Tab cycles inside it.
+  function trapTab(event: KeyboardEvent<HTMLDivElement>) {
+    if (!isModal || event.key !== "Tab") return;
+    const focusable = [...(rootRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter((el) => !el.closest("[inert]"));
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+  }
+
+  const showStepper = (isPanel || isSheet) && activeSource !== null;
 
   return (
     <div
       ref={rootRef}
       className="assistant"
-      data-form={form}
+      data-form={isSheet ? "sheet" : form}
+      data-sheet={isSheet ? sheetSize : undefined}
       data-open={isOpen}
       data-entered-from={enteredFrom ?? undefined}
-      onKeyDown={onKeyDown}
+      role={isModal ? "dialog" : undefined}
+      aria-modal={isModal || undefined}
+      aria-labelledby={isModal ? "assistant-title" : undefined}
+      onKeyDown={(event) => {
+        trapTab(event);
+        onKeyDown(event);
+      }}
     >
+      {isModal
+        ? createPortal(
+            <div className="assistant-scrim" aria-hidden="true" onClick={shrinkSheet} />,
+            document.body,
+          )
+        : null}
+      {isSheet && conversation ? (
+        <button
+          className="sheet-handle"
+          type="button"
+          aria-label={sheetSize === "full" ? "Shrink assistant to half height" : "Expand assistant to full height"}
+          onClick={() => setSheetSize((size) => (size === "full" ? "half" : "full"))}
+        >
+          <span aria-hidden="true" />
+        </button>
+      ) : null}
       <section
         id="assistant-surface"
         className="assistant-surface"
@@ -190,12 +283,14 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
             canStartNew={!!conversation}
             onNewConversation={() => {
               actions.newConversation();
+              setSheetSize("full");
               inputRef.current?.focus({ preventScroll: true });
               announce("New conversation.");
             }}
             onOpenConversation={(id) => {
               const interrupted = isAnswering;
               actions.openConversation(id);
+              setSheetSize("full");
               // Focus rule: after switching, Jordan lands in the input, ready to continue that thread.
               inputRef.current?.focus({ preventScroll: true });
               const title = conversations.find((candidate) => candidate.id === id)?.title;
@@ -244,6 +339,8 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
     </div>
   );
 }
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"]';
 
 /** The form the assistant just left, so CSS can choose the entrance (e.g. docking back from the panel). */
 function useEnteredFrom(form: Form): Form | null {

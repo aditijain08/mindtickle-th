@@ -1,8 +1,15 @@
 import type { CallMoments, CoachingCard, EvidenceSource } from "../../mock/types";
 import type { Route } from "../shell/router";
 
-/** Where the assistant is drawn. `collapsed` is the bare input. */
-export type Form = "collapsed" | "inline" | "panel" | "sheet";
+/**
+ * Where the assistant is drawn. `collapsed` is the bare input. On narrow
+ * screens `inline` is presented as a bottom sheet (see SheetSize) and `panel`
+ * is not used; that is a presentation of the same state, not a separate form.
+ */
+export type Form = "collapsed" | "inline" | "panel";
+
+/** Bottom-sheet height on narrow screens: half keeps the page usable, full is modal. */
+export type SheetSize = "half" | "full";
 
 /**
  * Life of one answer:

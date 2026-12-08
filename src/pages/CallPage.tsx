@@ -54,7 +54,9 @@ export function CallPage({ id, t }: CallPageProps) {
     }
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!steppingInAssistant) row.focus({ preventScroll: true });
-    row.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+    // While the assistant is a bottom sheet it covers the lower half, so land the line near the top instead of the centre.
+    const underSheet = !!document.documentElement.dataset.assistantSheet;
+    row.scrollIntoView({ block: underSheet ? "start" : "center", behavior: reduceMotion ? "auto" : "smooth" });
   }, [id, t]);
 
   if (!call) {

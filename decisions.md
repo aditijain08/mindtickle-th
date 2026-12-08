@@ -31,7 +31,9 @@ collapsed ──submit / focus with a thread──▶ inline
 inline ──source click / "Open beside page"──▶ panel   (right grid column; page reflows)
 panel ──"Return to inline"──▶ inline
 inline | panel ──close / Esc──▶ collapsed             (conversation kept)
-≤ 760px: panel is replaced by a bottom sheet (≈40% / ≈90% heights)
+≤ 760px: inline and panel become a bottom sheet at half (48dvh) or full (92dvh) height.
+         Full is modal. Before the first question the sheet stays at half (it only holds suggestions).
+         Opening or stepping a source drops it to half, so the line shows above it.
 ```
 
 ## Escape rule
@@ -42,7 +44,7 @@ Esc acts on the innermost thing first and does one step per press:
 2. **Stream running:** stop it (abort the signal). The turn keeps its partial text and is marked "Stopped". Focus stays where it was.
 3. **Inline form:** collapse to the input. The conversation is kept.
 4. **Panel form, focus inside the panel:** return focus to the page (the cited transcript line on a call, or the page heading). The panel stays open, because it sits next to the page rather than over it. A second Esc does nothing; the panel closes from its Close button, or "Return to floating" sends it back above the input.
-5. **Mobile sheet:** step down from 90% to 40%, then collapse.
+5. **Mobile sheet:** step down from full to half, then collapse. This also works when focus is on the page under a half sheet (e.g. on the cited line), through a document listener that runs only while the sheet is open.
 
 Esc never deletes a conversation.
 
@@ -51,13 +53,13 @@ Esc never deletes a conversation.
 - **Submit:** focus stays in the input so Jordan can type a follow-up. Status changes are announced; focus is never pulled into the panel mid-stream.
 - **Opening without a submit** (a click on the "Continue" input): focus goes to the input. The latest turn scrolls into view.
 - **Collapse** (Esc or Close): focus returns to the input.
-- **Source chip:** the call view focuses the cited transcript line, and the conversation moves into the side panel without taking focus. On narrow screens the assistant collapses out of the way and focus is on the line.
+- **Source chip:** the call view focuses the cited transcript line, and the conversation moves into the side panel without taking focus. On narrow screens the sheet drops to half height, the line lands near the top of the page above it, and focus is on the line.
 - **Moment stepper (◀ ▶):** focus stays on the button just pressed, so Jordan can keep stepping; the page scrolls to the new line and the move is announced ("Moment 2 of 3: Northgate University, 27:05"). The end buttons are `aria-disabled`, not `disabled`, so focus is never dropped. "Stop reviewing" hands focus to the panel heading.
 - **Citation badge on the call page:** focus moves to the coaching row or quoted moment it comes from, which flashes once (a steady tint with reduced motion).
 - **Inline → panel or panel → inline**, triggered from the header: focus moves to the same toggle button in its new position, so Jordan stays oriented.
 - **Suggestion chip:** sends the prompt and moves focus to the input.
 - **History menu:** arrow keys move between items; Enter opens a thread and focuses the input; Tab and Esc close the menu.
-- **Mobile sheet:** a modal dialog. Focus is trapped inside it and returns to the input when it closes.
+- **Mobile sheet (full height):** a modal dialog. The page behind is `inert`, Tab cycles inside the sheet, and focus moves to the input if it was on the page. At half height it is not modal, because the page above stays usable. Collapsing returns focus to the input.
 - Every interactive element has a visible `:focus-visible` ring using `--ring`.
 
 ## Announcements (one polite live region)
@@ -119,7 +121,8 @@ src/AssistantExperience.tsx  entry the shell mounts; picks the form and renders 
 ### Types
 
 ```ts
-type Form = "collapsed" | "inline" | "panel" | "sheet";
+type Form = "collapsed" | "inline" | "panel";          // stored; "sheet" is a presentation of inline/panel on narrow screens
+type SheetSize = "half" | "full";                       // local UI state, not persisted
 type Phase = "thinking" | "streaming" | "done" | "stopped" | "failed";  // failed: backend error (never from the mock)
 
 type Step = { label: string; at: number };                // from status events
@@ -220,7 +223,7 @@ Shell side (reads AssistantProvider):
 - **New artifact kind:** add it to `Artifact` and add a case to `ArtifactView`. TypeScript's exhaustive `switch` flags every place that's missing it.
 - **Real backend:** replace the body of `client.ask`. Nothing else imports `streamAnswer`.
 - **New form:** add it to `Form`, add a `Surface` variant, and add a row to the Escape and focus tables above.
-- **Escape** is handled in one ordered function in `AssistantExperience` (`onKeyDown` on the assistant root), so the whole rule reads top to bottom. A layer that handles Esc itself (the history menu) calls `preventDefault`, and the root skips handled events. The listener is on the assistant, not the document, so Esc on the page never closes the assistant behind the page’s own popovers. (Replaced the planned `useEscapeStack`: one ordered function was simpler to read than a registry.)
+- **Escape** is handled in one ordered function in `AssistantExperience` (`onKeyDown` on the assistant root), so the whole rule reads top to bottom. A layer that handles Esc itself (the history menu) calls `preventDefault`, and the root skips handled events. The listener is on the assistant, not the document, so Esc on the page never closes the assistant behind the page’s own popovers. The one exception is the mobile half sheet, which sits over the page: while it is open, Esc on the page runs the same function. (Replaced the planned `useEscapeStack`: one ordered function was simpler to read than a registry.)
 - **Motion** is in CSS and keyed off `data-form` and `data-phase` attributes. Components don't hold animation timings; `usePrefersReducedMotion` is used only where JS has to decide (scrolling).
 
 **Shell changes (kept small):**
