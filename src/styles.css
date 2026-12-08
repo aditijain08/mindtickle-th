@@ -408,3 +408,21 @@ a.nav-item:hover { background: var(--muted); color: var(--foreground); }
   .transcript-row { grid-template-columns: auto minmax(0, 1fr); margin: 0 -0.5rem; padding: 0.625rem 0.5rem; }
   .transcript-text { grid-column: 1 / -1; }
 }
+
+/* Transcript lines the assistant cites (see CallPage). Marked by a badge and a left rule, never colour alone. */
+.cited-count {
+  display: inline-flex; align-items: center; gap: 0.375rem; margin-left: 0.75rem;
+  padding: 0.125rem 0.5rem; border-radius: var(--radius-full);
+  background: var(--accent-muted); color: var(--accent-muted-foreground); font-size: 0.75rem; font-weight: 500;
+}
+.cited-count svg { width: 13px; height: 13px; }
+.transcript-row[data-cited="true"]:not([data-active="true"]) { box-shadow: inset 2px 0 0 color-mix(in oklch, var(--accent) 45%, transparent); }
+.transcript-row[data-lead-in="true"] { background: color-mix(in oklch, var(--warning-muted) 45%, transparent); }
+.cite-badges { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.375rem; }
+.cite-badge {
+  display: inline-flex; align-items: center; gap: 0.3125rem;
+  padding: 0.125rem 0.5rem; border: 1px solid color-mix(in oklch, var(--accent) 22%, transparent); border-radius: var(--radius-full);
+  background: var(--background); color: var(--accent-muted-foreground); font-size: 0.75rem; font-weight: 500;
+}
+.cite-badge svg { width: 12px; height: 12px; }
+.cite-badge:hover { background: var(--accent-muted); }

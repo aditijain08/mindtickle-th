@@ -41,7 +41,7 @@ Esc acts on the innermost thing first and does one step per press:
 1. **History menu open:** close it, and return focus to the menu button.
 2. **Stream running:** stop it (abort the signal). The turn keeps its partial text and is marked "Stopped". Focus stays where it was.
 3. **Inline form:** collapse to the input. The conversation is kept.
-4. **Panel form, focus inside the panel:** return focus to the page (the cited transcript line on a call, or the page heading). The panel stays open, because it sits next to the page rather than over it. A second Esc does nothing; the panel closes only from its Close button.
+4. **Panel form, focus inside the panel:** return focus to the page (the cited transcript line on a call, or the page heading). The panel stays open, because it sits next to the page rather than over it. A second Esc does nothing; the panel closes from its Close button, or "Return to floating" sends it back above the input.
 5. **Mobile sheet:** step down from 90% to 40%, then collapse.
 
 Esc never deletes a conversation.
@@ -51,7 +51,9 @@ Esc never deletes a conversation.
 - **Submit:** focus stays in the input so Jordan can type a follow-up. Status changes are announced; focus is never pulled into the panel mid-stream.
 - **Opening without a submit** (a click on the "Continue" input): focus goes to the input. The latest turn scrolls into view.
 - **Collapse** (Esc or Close): focus returns to the input.
-- **Source chip:** the call view focuses the cited transcript line (CallPage already does this). The panel opens without taking focus.
+- **Source chip:** the call view focuses the cited transcript line, and the conversation moves into the side panel without taking focus. On narrow screens the assistant collapses out of the way and focus is on the line.
+- **Moment stepper (◀ ▶):** focus stays on the button just pressed, so Jordan can keep stepping; the page scrolls to the new line and the move is announced ("Moment 2 of 3: Northgate University, 27:05"). The end buttons are `aria-disabled`, not `disabled`, so focus is never dropped. "Stop reviewing" hands focus to the panel heading.
+- **Citation badge on the call page:** focus moves to the coaching row or quoted moment it comes from, which flashes once (a steady tint with reduced motion).
 - **Inline → panel or panel → inline**, triggered from the header: focus moves to the same toggle button in its new position, so Jordan stays oriented.
 - **Suggestion chip:** sends the prompt and moves focus to the input.
 - **History menu:** arrow keys move between items; Enter opens a thread and focuses the input; Tab and Esc close the menu.
@@ -80,11 +82,11 @@ Motion shows state and hierarchy only. It uses the existing tokens: `--duration-
 | Steps collapse to a summary | Height collapse with `--ease-out` | Instant collapse; the summary line keeps its place so nothing jumps |
 | Text chunks | Each chunk fades in at 140 ms | Chunks appear instantly |
 | Coaching card | Rows stagger in; score bars fill | All rows appear together; bars are drawn at their final width |
-| Inline ↔ panel | FLIP slide toward the right edge while the page reflows | 120 ms crossfade between positions; the page reflows without animation |
+| Inline ↔ panel | The panel slides in from the right edge (1.5rem) as the page reflows; going back, the floating panel rises 1rem into place | 120 ms crossfade in place; the page reflows without animation |
 | Transcript citation highlight | Highlight pulses once on arrival | Static highlight plus a "Cited" label, so the meaning never depends on motion |
 | Scroll to the cited line | Smooth scroll | `behavior: "auto"` (CallPage already does this) |
 
-Reduced motion is implemented with a `@media (prefers-reduced-motion: reduce)` block in CSS. JavaScript checks it through one `usePrefersReducedMotion()` hook, used for scroll behaviour and FLIP. No animation carries information that isn't also shown statically.
+Reduced motion is implemented with a `@media (prefers-reduced-motion: reduce)` block in CSS. JavaScript checks it through one `usePrefersReducedMotion()` hook, used for scroll behaviour. No animation carries information that isn't also shown statically.
 
 ## Architecture
 
@@ -198,7 +200,7 @@ Shell side (reads AssistantProvider):
 |---|---|---|---|---|
 | `AssistantExperience` | `route`, `navigate`, `form` | which variant renders | `setForm` on viewport change | — |
 | `Composer` | current conversation, phase | draft text | `ask`, `setForm("inline")` | labelled input; Enter sends, Esc per Escape rule |
-| `Surface` | `variant` | FLIP/enter animation | `setForm` | inline: `role="region"`; panel: `<aside aria-label="Assistant">`; sheet: `role="dialog" aria-modal` |
+| `Surface` | `variant` | enter animation | `setForm` | inline: `role="region"`; panel: `<aside aria-label="Assistant">`; sheet: `role="dialog" aria-modal` |
 | `SurfaceHeader` | form, conversation title | — | `newConversation`, `setForm`, close | heading receives focus on form change |
 | `HistoryMenu` | conversations | open state | `openConversation` | menu button pattern, arrow keys |
 | `Thread` | turns | scroll anchoring | — | labelled, focusable region; deliberately not `role="log"`, which is a live region and would read every chunk |
@@ -219,7 +221,7 @@ Shell side (reads AssistantProvider):
 - **Real backend:** replace the body of `client.ask`. Nothing else imports `streamAnswer`.
 - **New form:** add it to `Form`, add a `Surface` variant, and add a row to the Escape and focus tables above.
 - **Escape** is handled in one ordered function in `AssistantExperience` (`onKeyDown` on the assistant root), so the whole rule reads top to bottom. A layer that handles Esc itself (the history menu) calls `preventDefault`, and the root skips handled events. The listener is on the assistant, not the document, so Esc on the page never closes the assistant behind the page’s own popovers. (Replaced the planned `useEscapeStack`: one ordered function was simpler to read than a registry.)
-- **Motion** is in CSS and keyed off `data-form` and `data-phase` attributes. Components don't hold animation timings; `usePrefersReducedMotion` is used only where JS has to decide (scroll, FLIP).
+- **Motion** is in CSS and keyed off `data-form` and `data-phase` attributes. Components don't hold animation timings; `usePrefersReducedMotion` is used only where JS has to decide (scrolling).
 
 **Shell changes (kept small):**
 - `App.tsx`: the grid's third column, already marked as the layout seam, holds the side panel. Wrap the tree in `AssistantProvider`.

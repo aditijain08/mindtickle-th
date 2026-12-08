@@ -10,6 +10,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { AssistantExperience } from "./AssistantExperience";
+import { useAssistantForm } from "./assistant/AssistantProvider";
 import { EntityPreview } from "./EntityPreview";
 import { Icons } from "./icons";
 import { CallPage } from "./pages/CallPage";
@@ -17,6 +18,7 @@ import { CallsPage } from "./pages/CallsPage";
 import { href, navigate, useRoute } from "./shell/router";
 
 const TABLET_QUERY = "(min-width: 761px) and (max-width: 1023px)";
+const PANEL_NEEDS_ROOM_QUERY = "(max-width: 1279px)";
 
 const overviewSignals = [
   { label: "Calls reviewed", value: "18", context: "this week", note: "Five reps have new moments ready to review." },
@@ -98,12 +100,41 @@ export function App() {
   const route = useRoute();
   // The sidebar starts compact at tablet widths (761 to 1023px); the toggle still works there.
   const [sidebarIsCompact, setSidebarIsCompact] = useState(() => window.matchMedia(TABLET_QUERY).matches);
+
+  // The assistant's side panel needs room: below 1280px, compact the sidebar while the panel is open,
+  // and give it back afterwards (only if we were the ones who compacted it).
+  const assistantForm = useAssistantForm();
+  const compactedForPanel = useRef(false);
+
   useEffect(() => {
     const query = window.matchMedia(TABLET_QUERY);
-    const sync = (event: MediaQueryListEvent) => setSidebarIsCompact(event.matches);
+    // Leaving tablet width must not undo a compaction the panel still needs.
+    const sync = (event: MediaQueryListEvent) => setSidebarIsCompact(event.matches || compactedForPanel.current);
     query.addEventListener("change", sync);
     return () => query.removeEventListener("change", sync);
   }, []);
+
+  useEffect(() => {
+    if (assistantForm !== "panel") {
+      if (compactedForPanel.current) {
+        compactedForPanel.current = false;
+        setSidebarIsCompact(window.matchMedia(TABLET_QUERY).matches);
+      }
+      return;
+    }
+    // While the panel is open, compact whenever the window is (or becomes) too narrow for both.
+    const needsRoom = window.matchMedia(PANEL_NEEDS_ROOM_QUERY);
+    const apply = () => {
+      if (!needsRoom.matches) return;
+      setSidebarIsCompact((compact) => {
+        if (!compact) compactedForPanel.current = true;
+        return true;
+      });
+    };
+    apply();
+    needsRoom.addEventListener("change", apply);
+    return () => needsRoom.removeEventListener("change", apply);
+  }, [assistantForm]);
 
   // After moving to a different page, start at the top and put focus on its heading.
   const routeKey = route.name === "call" ? `call:${route.id}` : route.name;

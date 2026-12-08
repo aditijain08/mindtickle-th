@@ -20,17 +20,19 @@ export function sourcesOf(artifact: Artifact | undefined): EvidenceSource[] {
   return uniqueBy(all, (source) => `${source.callId}@${source.timestamp}`);
 }
 
+/** One citation per (row or moments list, line), so keys and DOM ids are unique even if an artifact repeats a source. */
 function citationsOfTurn(turn: Turn): Citation[] {
   const artifact = turn.artifact;
   if (!artifact) return [];
-  if (artifact.kind === "coaching-card") {
-    return artifact.data.rows.flatMap((row) =>
-      row.sources.map((source) => ({ ...source, turnId: turn.id, reason: row.skill, rowId: row.id })),
-    );
-  }
-  return artifact.data.moments.map(({ callId, callTitle, date, timestamp }) => ({
-    callId, callTitle, date, timestamp, turnId: turn.id, reason: artifact.data.title,
-  }));
+  const all: Citation[] =
+    artifact.kind === "coaching-card"
+      ? artifact.data.rows.flatMap((row) =>
+          row.sources.map((source) => ({ ...source, turnId: turn.id, reason: row.skill, rowId: row.id })),
+        )
+      : artifact.data.moments.map(({ callId, callTitle, date, timestamp }) => ({
+          callId, callTitle, date, timestamp, turnId: turn.id, reason: artifact.data.title,
+        }));
+  return uniqueBy(all, (citation) => `${citation.rowId ?? "moments"}:${citation.callId}@${citation.timestamp}`);
 }
 
 /**
@@ -43,7 +45,19 @@ export function citationsForCall(conversation: Conversation | undefined, callId:
   return conversation.turns.flatMap(citationsOfTurn).filter((citation) => citation.callId === callId);
 }
 
-export const citationKey = (citation: Citation) => `${citation.turnId}:${citation.rowId ?? "moments"}:${citation.timestamp}`;
+/** DOM id of a coaching row, unique per turn, so the call page can point back at it. */
+export const skillRowId = (turnId: string, rowId: string) => `skill-${turnId}-${rowId}`;
+
+/** DOM id of a quoted call moment, unique per turn. */
+export const momentItemId = (turnId: string, source: EvidenceSource) => `moment-${turnId}-${source.callId}-${source.timestamp.replace(":", "")}`;
+
+/** Where in the assistant a citation comes from: the coaching row or the quoted moment. */
+export const citationTargetId = (citation: Citation) =>
+  citation.rowId ? skillRowId(citation.turnId, citation.rowId) : momentItemId(citation.turnId, citation);
+
+export const sameSource = (a: EvidenceSource, b: EvidenceSource) => a.callId === b.callId && a.timestamp === b.timestamp;
+
+export const citationKey = (citation: Citation) => `${citation.turnId}:${citation.rowId ?? "moments"}:${citation.callId}@${citation.timestamp}`;
 
 /** The distinct calls an answer cites, in first-cited order, for the Sources strip. */
 export function citedCalls(artifact: Artifact | undefined): { callId: string; callTitle: string; date: string; count: number }[] {
