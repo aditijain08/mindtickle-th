@@ -1,4 +1,5 @@
 import {
+  Minus,
   AudioLines,
   ThumbsDown,
   ThumbsUp,
@@ -52,6 +53,7 @@ export const Icons = {
   chevronLeft: ChevronLeft,
   chevronRight: ChevronRight,
   close: X,
+  minimize: Minus,
   newChat: SquarePen,
   panelBottom: PanelBottom,
   panelRight: PanelRight,

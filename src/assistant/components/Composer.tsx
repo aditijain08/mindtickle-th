@@ -9,7 +9,7 @@ type ComposerProps = {
   hasConversation: boolean;
   /** The collapsed hint for this page, e.g. "Ask about Brookfield · Initial discovery". */
   hint: string;
-  /** A suggested question waiting in the empty input: Enter asks it, → types it in to edit. */
+  /** A suggested question waiting in the empty input: Enter or send asks it; a click (or →) types it in to edit. */
   suggestion?: string;
   onAsk: (prompt: string) => void;
   onStop: () => void;
@@ -31,6 +31,7 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
 ) {
   const [draft, setDraft] = useState("");
   const isEmpty = !draft.trim();
+  const clickOpened = useRef(false);
   const offered = isOpen && isEmpty ? suggestion : undefined;
 
   // Dictation adds to what is already typed; the final words stay in the input to check and send.
@@ -117,6 +118,7 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
       aria-label="AI Assistant"
       data-listening={dictation.isListening || undefined}
       data-has-draft={!isEmpty || undefined}
+      data-offered={offered ? true : undefined}
       onSubmit={submit}
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
@@ -148,7 +150,19 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
           setVoiceNote(null);
         }}
         onFocus={() => onOpen("focus")}
-        onPointerDown={() => onOpen("click")}
+        onPointerDown={() => {
+          clickOpened.current = !isOpen;
+          onOpen("click");
+        }}
+        onClick={(event) => {
+          // Clicking into a waiting suggestion makes it editable, all selected: type to replace it, or edit it.
+          // (Sending it as is: Enter, or the send button.) On click, after the caret is placed, so the selection holds.
+          // Not on the click that opened the assistant: that one just shows the suggestion.
+          if (!offered || clickOpened.current) return;
+          const input = event.currentTarget;
+          setDraft(offered);
+          requestAnimationFrame(() => input.select());
+        }}
         onKeyDown={(event) => {
           // → on the empty input types the suggestion in, to edit before asking (Tab still moves on).
           if (event.key === "ArrowRight" && offered) {

@@ -4,7 +4,7 @@ The full working plan (architecture, component map, motion, focus) is in [docs/p
 
 ## Priorities
 
-Area 4 is required. I went deep on **area 2, the wait**, and **area 3, checking a claim**, because a coaching score is only useful if Jordan trusts it. Areas 1 and 5 work but get less polish: conversations survive reloads, can be archived or deleted, and the zero state offers "Pick up where you left off".
+Area 4 is required. I went deep on **area 2, the wait**, and **area 3, checking a claim**, because a coaching score is only useful if Jordan trusts it. Areas 1 and 5 work but get less polish: conversations survive reloads, and can be archived or deleted.
 
 ## Form
 

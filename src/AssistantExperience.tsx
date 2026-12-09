@@ -4,15 +4,14 @@ import { useAssistantActions, useAssistantState } from "./assistant/AssistantPro
 import { Composer } from "./assistant/components/Composer";
 import { ConversationList } from "./assistant/components/ConversationList";
 import { LiveRegion } from "./assistant/components/LiveRegion";
-import { PagePrompts } from "./assistant/components/PagePrompts";
 import { isPagePrompt, pageHint, pageKey, startersFor } from "./assistant/pageSuggestions";
 import { clampPanelWidth, loadPanelWidth, maxPanelWidth, PanelResizer, savePanelWidth } from "./assistant/components/PanelResizer";
 import { SurfaceHeader } from "./assistant/components/SurfaceHeader";
 import { Thread } from "./assistant/components/Thread";
 import { ZeroState } from "./assistant/components/ZeroState";
 import { currentConversation, isLive } from "./assistant/reducer";
-import type { Conversation, EvidenceSource, Feedback, Form, SheetSize } from "./assistant/types";
-import { NARROW_QUERY, useMediaQuery } from "./assistant/usePrefersReducedMotion";
+import type { EvidenceSource, Feedback, Form, SheetSize } from "./assistant/types";
+import { NARROW_QUERY, prefersReducedMotion, scrollBehavior, useMediaQuery } from "./assistant/usePrefersReducedMotion";
 import "./assistant/assistant.css";
 import type { Route } from "./shell/router";
 
@@ -64,15 +63,20 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
 
   const announce = (message: string) => setAnnouncement({ message, key: Date.now() });
 
-  // Tell the page a sheet is open (and how tall), so it can leave room for it and land cited lines above it.
+  // Tell the page when the assistant covers its lower part (a sheet, or the floating card), so it lands
+  // a cited line near the top, above the assistant, instead of in the middle behind it.
+  const isFloatingOpen = form === "inline" && !isNarrow;
   useLayoutEffect(() => {
     const root = document.documentElement;
     if (isSheet) root.dataset.assistantSheet = sheetSize;
     else delete root.dataset.assistantSheet;
+    if (isFloatingOpen) root.dataset.assistantFloating = "true";
+    else delete root.dataset.assistantFloating;
     return () => {
       delete root.dataset.assistantSheet;
+      delete root.dataset.assistantFloating;
     };
-  }, [isSheet, sheetSize]);
+  }, [isSheet, sheetSize, isFloatingOpen]);
 
   // Full height is modal: the page behind is inert, and focus moves into the sheet if it was left on the page.
   useEffect(() => {
@@ -124,7 +128,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     setSheetSize("full");
     setView("thread");
     inputRef.current?.focus({ preventScroll: true });
-    announce("Assistant closed. Your conversation is kept.");
+    announce("Assistant minimized. Your conversation is kept.");
   }
 
   function toggleForm() {
@@ -135,19 +139,48 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
 
   /**
    * A citation was followed (the link itself navigates and the call highlights the line).
-   * The conversation moves beside the page so both stay readable. On narrow screens the
-   * sheet drops to half height so the line shows above it.
+   * Floating and the side panel are the same conversation; the card only docks beside the
+   * page when it would hide the line. On narrow screens the sheet drops to half height so
+   * the line shows above it.
    */
   function openSource(turnId: string, moments: EvidenceSource[], index: number) {
     actions.openSource(turnId, moments, index);
+    const moment = moments[index];
     if (isNarrow) {
       setSheetSize("half");
       announce("Showing the call above. The assistant is at half height.");
-    } else if (!isPanel) {
-      actions.setForm("panel");
-      announce("Assistant moved beside the page.");
+    } else if (form === "inline" && moment) {
+      const alreadyThere = route.name === "call" && route.id === moment.callId && route.t === moment.timestamp;
+      if (alreadyThere) {
+        // Same line again: the page won't scroll, so judge where the line is now.
+        const row = document.querySelector<HTMLElement>(`.transcript-row[data-timestamp="${moment.timestamp}"]`);
+        if (row && isHiddenByCard(row, rootRef.current, "now")) dockForLine(row);
+      } else {
+        // Judged once the call page has the line (see below).
+        lineToCheck.current = { callId: moment.callId, timestamp: moment.timestamp };
+      }
     }
   }
+
+  function dockForLine(row: HTMLElement) {
+    actions.setForm("panel");
+    announce("Assistant moved beside the page so the line stays visible.");
+    // With the card gone, the line belongs in the middle again, not pinned to the top.
+    requestAnimationFrame(() => row.scrollIntoView({ block: "center", behavior: scrollBehavior(prefersReducedMotion()) }));
+  }
+
+  // After a source opens with the card floating, once the call page shows that line: if the line will end
+  // up behind the card (a short window, or a line too near the end to scroll up), dock beside the page.
+  // The check is for that one line: it is dropped as soon as this render can answer it, either way.
+  const lineToCheck = useRef<{ callId: string; timestamp: string } | null>(null);
+  useEffect(() => {
+    const target = lineToCheck.current;
+    if (!target) return;
+    if (route.name !== "call" || route.id !== target.callId || route.t !== target.timestamp) return; // not landed yet
+    lineToCheck.current = null;
+    const row = document.querySelector<HTMLElement>(`.transcript-row[data-timestamp="${target.timestamp}"]`);
+    if (form === "inline" && row && isHiddenByCard(row, rootRef.current, "after-scroll")) dockForLine(row);
+  }, [route, form]); // eslint-disable-line react-hooks/exhaustive-deps -- reads the ref and announces; runs when the page changes
 
   function ask(prompt: string, askedOn: Route = route) {
     setView("thread");
@@ -293,7 +326,8 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     turns.filter((turn) => !isPagePrompt(turn.prompt) || pageKey(turn.askedOn) === routeKey).map((turn) => turn.prompt),
   );
   const movedPage = !!lastTurn && !isAnswering && pageKey(lastTurn.askedOn) !== routeKey;
-  const pagePrompts = movedPage ? startersFor(route).prompts.filter((prompt) => !asked.has(prompt)).slice(0, 3) : [];
+  // Only offered through the input (there is no strip of page questions), so one is enough.
+  const pagePrompts = movedPage ? startersFor(route).prompts.filter((prompt) => !asked.has(prompt)).slice(0, 1) : [];
   const suggestions = !conversation
     ? startersFor(route).prompts
     : pagePrompts.length > 0
@@ -399,9 +433,8 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
               />
             </div>
           ) : shownView === "thread" ? (
-            <ZeroState route={route} recent={mostRecentActive(conversations)} onAsk={ask} onContinue={openConversation} />
+            <ZeroState route={route} onAsk={ask} />
           ) : null}
-          {isOpen && shownView === "thread" && pagePrompts.length > 1 ? <PagePrompts route={route} prompts={pagePrompts} onAsk={ask} /> : null}
         </div>
       </section>
 
@@ -432,11 +465,23 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
   );
 }
 
-/** The active conversation Jordan touched last (list order can differ: a restored one moves to the top). */
-function mostRecentActive(conversations: Conversation[]): Conversation | undefined {
-  return conversations
-    .filter((candidate) => candidate.archivedAt === undefined)
-    .reduce<Conversation | undefined>((latest, candidate) => (!latest || candidate.updatedAt > latest.updatedAt ? candidate : latest), undefined);
+/**
+ * Whether a transcript line will sit behind the floating card once the page has scrolled to it.
+ * Computed from where the scroll will end (the page may still be smooth-scrolling): the line goes
+ * to the top, unless the page can't scroll that far.
+ */
+function isHiddenByCard(row: HTMLElement, root: HTMLElement | null, when: "now" | "after-scroll"): boolean {
+  const surface = root?.querySelector(".assistant-surface");
+  const scroller = document.scrollingElement;
+  if (!surface || !scroller) return false;
+  const rect = row.getBoundingClientRect();
+  const cardTop = surface.getBoundingClientRect().top;
+  if (when === "now") return rect.bottom > cardTop - 8 || rect.top < 0;
+  const lineTop = rect.top + scroller.scrollTop;
+  const margin = parseFloat(getComputedStyle(row).scrollMarginTop) || 0;
+  const finalScroll = Math.max(0, Math.min(lineTop - margin, scroller.scrollHeight - window.innerHeight));
+  const lineBottom = lineTop + rect.height - finalScroll;
+  return lineBottom > cardTop - 8;
 }
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"]';

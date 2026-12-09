@@ -156,6 +156,10 @@
 .assistant-composer input::placeholder { color: var(--text-secondary); opacity: 1; }
 .assistant[data-open="true"] .assistant-composer { margin-top: 0.5rem; }
 .composer-mark { flex: none; width: 16px; height: 16px; color: var(--accent); }
+/* A suggestion waiting in the input: send stays quiet until the input is hovered or focused. */
+.assistant-composer[data-offered]:not(:hover):not(:focus-within) .icon-button.primary { background: var(--muted); color: var(--text-secondary); }
+.assistant-composer[data-offered] .icon-button.primary { transition: background var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .assistant-composer[data-offered] .icon-button.primary { transition: none; } }
 /* "→" beside a suggestion waiting in the input: type it in to edit. */
 .composer-tab-hint {
   flex: none; padding: 0.0625rem 0.375rem; border: 1px solid var(--border); border-radius: var(--radius-sm);
@@ -578,33 +582,7 @@
   .feedback-dialog, .feedback-dialog::backdrop { animation: none; }
 }
 
-/* ---------- Zero state: pick up where you left off ---------- */
-.continue-card {
-  position: relative; display: grid; gap: 0.125rem; width: 100%;
-  padding: 0.75rem 2.5rem 0.75rem 0.875rem; text-align: left;
-  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
-  transition: background var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
-}
-.continue-card:hover { background: var(--accent-muted); border-color: color-mix(in oklch, var(--accent) 25%, transparent); }
-.continue-label { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent-muted-foreground); }
-.continue-title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.continue-meta { font-size: 0.75rem; color: var(--text-secondary); }
-.continue-arrow { position: absolute; right: 0.875rem; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--text-secondary); }
-@media (prefers-reduced-motion: reduce) {
-  .continue-card { transition: none; }
-}
 
-/* After a page change: questions about the new page, just above the input. */
-.page-prompts {
-  flex: none; display: grid; gap: 0.375rem; padding: 0.625rem 1rem 0.75rem;
-  border-top: 1px solid var(--border);
-  animation: assistant-fade var(--duration-base) var(--ease-out);
-}
-.page-prompts-label { margin: 0; font-size: 0.75rem; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.page-prompts-label strong { font-weight: 500; color: var(--foreground); }
-.page-prompts .suggestions { margin: 0; }
-.page-prompts .suggestion { padding: 0.3125rem 0.625rem; font-size: 0.8125rem; }
-@media (prefers-reduced-motion: reduce) { .page-prompts { animation: none; } }
 
 /* Wraps the thread so it can stay mounted (hidden) behind the conversations list. */
 .assistant-thread-slot { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }

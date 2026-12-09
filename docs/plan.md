@@ -22,9 +22,9 @@ Areas 1 (Entry and exit) and 5 (After the first answer) get less polish, but the
 7. **Page and answer together.** While the call is open, Jordan keeps asking in the side panel. "Return to inline" moves the panel back into the floating panel.
 8. **Conversations.** "← All conversations" opens a list view: "+" for a new one, collapsible **Active** (open, up to 6) and **Archived** (closed) sections, each shown only when it has conversations. Each row can be archived, restored or deleted (immediately, no confirm).
 9. **Feedback.** Every finished answer has 👍 / 👎. 👎 opens a short form (reasons, optional note); it is stored with the turn and can be changed or removed.
-10. **Asking about the page.** The zero state suggests questions for the page Jordan is on and offers "Pick up where you left off". The first suggestion waits in the open input: Enter asks it, → types it in to edit. Chips show only when there is more than one. The pages themselves carry no AI hints or badges.
+10. **Asking about the page.** The zero state suggests questions for the page Jordan is on. The first suggestion waits in the open input: Enter or send asks it (send lights up on hover); a click or → types it in, selected, to edit or replace. Chips show only when there is more than one. The pages themselves carry no AI hints or badges.
 11. **Side panel.** The same conversation, docked beside the page. Its only extra is pointing into the product: an opened source highlights its transcript line. No close button: it docks back to floating, or is resized.
-13. **Page questions.** After a page change mid-conversation, questions about the new page sit above the input until Jordan asks from that page.
+13. **Page questions.** After a page change mid-conversation, the input suggests a question about the new page until Jordan asks from it.
 12. **Voice.** The mic dictates into the input; nothing is sent until Jordan presses Enter.
 
 We don't invent per-call findings. The UI shows only what the mock streams or what exists in `mock/calls.ts`.
@@ -189,7 +189,6 @@ AssistantExperience               picks Surface variant from form + viewport; mo
 │   ├─ PanelResizer               panel only: drag edge / arrow keys, width remembered
 │   ├─ SurfaceHeader              ← All conversations · New · Inline⇄Panel toggle · Close (not in the panel)
 │   ├─ ConversationList           view="list": Active / Archived, archive · restore · delete
-│   ├─ PagePrompts                after a page change: questions about the new page, above the input
 │   └─ Thread                     scroll container (focusable, labelled; not a live region)
 │       └─ TurnView  ×n           one question + answer (article)
 │           ├─ UserPrompt
@@ -284,3 +283,9 @@ Steps:
 - 👍 / 👎 fill in without any text; 👎 details are collected in a modal dialog.
 - Conversations: no back button in the list; no headings unless something is archived; deleting the last one returns to the start screen.
 - Voice: the note can be dismissed (× or Esc); a speech-service failure says the browser can't do voice here.
+
+## Feedback v4 (built)
+
+- Floating and side panel are the same experience. No page-question strip in either. Opening a source keeps the card floating if the line lands visibly above it; otherwise the conversation docks beside the page.
+- Clicking a suggestion in the input makes it editable (selected); send lights up on hover.
+- The floating card's × is now Minimize. "Pick up where you left off" removed (past conversations are under "All conversations").

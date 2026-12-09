@@ -13,7 +13,7 @@ type SurfaceHeaderProps = {
   onNewConversation: () => void;
   /** Inline ⇄ panel. One button whose label flips, so focus stays on it when the form changes. */
   onToggleForm: () => void;
-  /** Collapse to the input. Not offered in the side panel: it docks back to floating, or is resized. */
+  /** Minimize to the input (the conversation is kept). Not offered in the side panel: it docks back to floating, or is resized. */
   onClose: () => void;
 };
 
@@ -51,8 +51,8 @@ export function SurfaceHeader({
         {isPanel ? <Icons.panelBottom data-icon="inline-only" /> : <Icons.panelRight data-icon="inline-only" />}
       </button>
       {isPanel ? null : (
-        <button className="icon-button" type="button" aria-label="Close assistant" title="Close" onClick={onClose}>
-          <Icons.close data-icon="inline-only" />
+        <button className="icon-button" type="button" aria-label="Minimize assistant" title="Minimize" onClick={onClose}>
+          <Icons.minimize data-icon="inline-only" />
         </button>
       )}
     </header>

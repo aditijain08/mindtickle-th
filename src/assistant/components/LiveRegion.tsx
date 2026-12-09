@@ -4,7 +4,7 @@ import type { Turn } from "../types";
 /**
  * The one place the assistant speaks to assistive technology. It announces
  * status changes (thinking, each step, answer ready, stopped), never text chunks.
- * `extra` lets the experience announce its own changes, e.g. "Assistant closed".
+ * `extra` lets the experience announce its own changes, e.g. "Assistant minimized".
  */
 export function LiveRegion({ turn, extra }: { turn: Turn | undefined; extra?: { message: string; key: number } }) {
   const [message, setMessage] = useState("");
