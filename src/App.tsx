@@ -10,14 +10,12 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { AssistantExperience } from "./AssistantExperience";
-import { PROMPTS } from "../mock/streamAnswer";
-import { AskHint } from "./assistant/components/AskHint";
 import { useAssistantForm } from "./assistant/AssistantProvider";
 import { EntityPreview } from "./EntityPreview";
 import { Icons } from "./icons";
 import { CallPage } from "./pages/CallPage";
 import { CallsPage } from "./pages/CallsPage";
-import { href, navigate, useRoute } from "./shell/router";
+import { href, useRoute } from "./shell/router";
 
 const TABLET_QUERY = "(min-width: 761px) and (max-width: 1023px)";
 const PANEL_NEEDS_ROOM_QUERY = "(max-width: 1279px)";
@@ -55,8 +53,7 @@ function Home() {
                   <span><small>Coaching moments</small><strong>2 ready</strong></span>
                 </span>
                 <span className="preview-note"><b>Active deal</b> Brookfield is in evaluation.</span>
-              </EntityPreview>{", Lena Ortiz, and Didi Rao each have recent calls ready for review. "}
-              <AskHint prompt={PROMPTS.overview} label="Ask about Marcus" />
+              </EntityPreview>{", Lena Ortiz, and Didi Rao each have recent calls ready for review."}
             </li>
             <li>
               <b>Deals.</b>{" "}
@@ -207,7 +204,7 @@ export function App() {
 
       {/* Layout seam: this is the last child of the shell grid, whose third column is auto-width.
           Anything rendered here in normal flow takes that column and pushes <main>; fixed-position elements take no space. */}
-      <AssistantExperience route={route} navigate={navigate} />
+      <AssistantExperience route={route} />
     </div>
   );
 }

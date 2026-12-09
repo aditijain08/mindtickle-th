@@ -28,7 +28,7 @@ const ERRORS: Record<string, string> = {
   "service-not-allowed": "Microphone access is blocked. Allow it in your browser's site settings to dictate.",
   "no-speech": "I didn't hear anything. Try again when you're ready.",
   "audio-capture": "No microphone was found.",
-  network: "Dictation needs a connection to your browser's speech service. Check your connection and try again.",
+  network: "This browser can't reach a speech service, so voice input won't work here. Type your question, or open Aria in Chrome or Safari.",
 };
 
 export type DictationEvent =
@@ -88,7 +88,10 @@ export function useDictation(onEvent: (event: DictationEvent) => void) {
     recognition.onerror = (event) => {
       if (event.error === "aborted") return;
       failed = true;
-      onEventRef.current({ type: "error", message: ERRORS[event.error] ?? "Dictation stopped unexpectedly. Try again." });
+      onEventRef.current({
+        type: "error",
+        message: ERRORS[event.error] ?? "Dictation stopped unexpectedly. Try again.",
+      });
     };
     recognition.onend = () => {
       recognitionRef.current = null;

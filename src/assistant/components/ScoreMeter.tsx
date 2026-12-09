@@ -12,10 +12,10 @@ export function scoreTone(score: number): "strong" | "steady" | "focus" {
 const TONE_LABEL = { strong: "Strength", steady: "Steady", focus: "Coaching focus" } as const;
 
 /** A skill score out of 5: a bar plus the number, so the value never depends on colour or length alone. */
-export function ScoreMeter({ score, skill, compact = false }: { score: number; skill: string; compact?: boolean }) {
+export function ScoreMeter({ score, skill }: { score: number; skill: string }) {
   const tone = scoreTone(score);
   return (
-    <div className="score" data-tone={tone} data-compact={compact || undefined}>
+    <div className="score" data-tone={tone}>
       <div
         className="score-track"
         role="meter"
@@ -31,7 +31,7 @@ export function ScoreMeter({ score, skill, compact = false }: { score: number; s
         <strong>{score.toFixed(1)}</strong>
         <span>/{MAX}</span>
       </span>
-      {compact ? null : <span className="score-tone" aria-hidden="true">{TONE_LABEL[tone]}</span>}
+      <span className="score-tone" aria-hidden="true">{TONE_LABEL[tone]}</span>
     </div>
   );
 }

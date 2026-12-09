@@ -8,7 +8,7 @@ Area 4 is required. I went deep on **area 2, the wait**, and **area 3, checking 
 
 ## Form
 
-The input grows into a floating card, and the card moves into a **resizable side panel** when an answer has to sit beside the page. On a call, the panel opens a **call view**: the call's name with a dropdown to switch between cited calls, each claim linked to its line, and questions about the call. "← Back to conversation" returns to the chat. After a page change, questions about the new page wait above the input. On phones it becomes a **bottom sheet**. At half height, the cited line stays visible above it.
+Collapsed, the assistant is a slim pill whose hint follows the page ("Ask about Brookfield · Initial discovery"). It grows into a floating card, and moves into a **resizable side panel** when an answer points into the product: opening a source highlights that line on the call, beside the same conversation. The panel has no separate view and no close button; it docks back to floating or is resized. The next question waits in the input, ready to send; chips appear only when there is a choice. On phones it becomes a **bottom sheet**. At half height, the cited line stays visible above it.
 
 ## A decision I'm proud of
 
@@ -16,9 +16,9 @@ The wait reads like thinking, not loading. Each step ticks off with a timer, and
 
 ## Escape and focus
 
-Escape does one step per press, innermost first: close a feedback form or dictation; stop a streaming answer; leave the list or call view; shrink a full sheet; collapse the floating card; in the side panel, return focus to the page. It never deletes a conversation.
+Escape does one step per press, innermost first: close the feedback dialog or dictation; stop a streaming answer; leave the list; shrink a full sheet; collapse the floating card; in the side panel, return focus to the page. It never deletes a conversation.
 
-After asking, focus stays in the input. A source chip focuses the cited line, and a citation badge focuses its claim. The full sheet traps Tab and makes the page `inert`. One polite live region announces status, never text chunks.
+After asking, focus stays in the input. A source chip focuses the cited line. The full sheet traps Tab and makes the page `inert`. One polite live region announces status, never text chunks.
 
 ## What I threw away
 

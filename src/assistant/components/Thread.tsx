@@ -20,6 +20,8 @@ type ThreadProps = {
   onAsk: (prompt: string, askedOn?: Route) => void;
   onOpenSource: (turnId: string, moments: EvidenceSource[], index: number) => void;
   onFeedback: (turnId: string, feedback: Feedback | null) => void;
+  /** The suggestion waiting in the input, so the latest answer doesn't repeat it as a lone chip. */
+  inputSuggestion?: string;
 };
 
 /**
@@ -30,7 +32,7 @@ type ThreadProps = {
  * runs past the bottom, a "More below" button says so.
  * Deliberately not role="log": that would be a live region and read every chunk.
  */
-export function Thread({ turns, isOpen, onAsk, onOpenSource, onFeedback }: ThreadProps) {
+export function Thread({ turns, isOpen, onAsk, onOpenSource, onFeedback, inputSuggestion }: ThreadProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const last = turns[turns.length - 1];
   const lastId = last?.id;
@@ -113,7 +115,14 @@ export function Thread({ turns, isOpen, onAsk, onOpenSource, onFeedback }: Threa
                   <span>Picked up again · {whenLabel(turn.startedAt)}</span>
                 </p>
               ) : null}
-              <TurnView turn={turn} isLatest={turn === last} onAsk={onAsk} onOpenSource={onOpenSource} onFeedback={onFeedback} />
+              <TurnView
+                turn={turn}
+                isLatest={turn === last}
+                inputSuggestion={inputSuggestion}
+                onAsk={onAsk}
+                onOpenSource={onOpenSource}
+                onFeedback={onFeedback}
+              />
             </Fragment>
           );
         })}

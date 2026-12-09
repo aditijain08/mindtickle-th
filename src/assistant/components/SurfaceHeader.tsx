@@ -1,42 +1,29 @@
-import type { ReactNode } from "react";
 import { Icons } from "../../icons";
 import type { Form } from "../types";
 
 type SurfaceHeaderProps = {
-  /** Text, or a control such as the call picker. */
-  title: ReactNode;
+  title: string;
   form: Form;
-  /** The conversation (or the zero state), the list of all conversations, or the call beside it. */
-  view: "thread" | "list" | "call";
+  /** The conversation (or the zero state), or the list of all conversations. */
+  view: "thread" | "list";
   /** There are conversations to go back to: shows the ← button. */
   hasConversations: boolean;
   canStartNew: boolean;
   onShowList: () => void;
-  /** From the list or the call view, back to the conversation (or the zero state). */
-  onBack: () => void;
   onNewConversation: () => void;
   /** Inline ⇄ panel. One button whose label flips, so focus stays on it when the form changes. */
   onToggleForm: () => void;
+  /** Collapse to the input. Not offered in the side panel: it docks back to floating, or is resized. */
   onClose: () => void;
 };
 
 export function SurfaceHeader({
-  title, form, view, hasConversations, canStartNew, onShowList, onBack, onNewConversation, onToggleForm, onClose,
+  title, form, view, hasConversations, canStartNew, onShowList, onNewConversation, onToggleForm, onClose,
 }: SurfaceHeaderProps) {
   const isPanel = form === "panel";
   return (
     <header className="assistant-header">
-      {view !== "thread" ? (
-        <button
-          className="icon-button assistant-back"
-          type="button"
-          aria-label={view === "call" ? "Back to conversation" : "Back"}
-          title={view === "call" ? "Back to conversation" : "Back"}
-          onClick={onBack}
-        >
-          <Icons.arrowLeft data-icon="inline-only" />
-        </button>
-      ) : hasConversations ? (
+      {view === "list" ? null : hasConversations ? (
         <button className="icon-button assistant-back" type="button" aria-label="All conversations" title="All conversations" onClick={onShowList}>
           <Icons.arrowLeft data-icon="inline-only" />
         </button>
@@ -63,9 +50,11 @@ export function SurfaceHeader({
       >
         {isPanel ? <Icons.panelBottom data-icon="inline-only" /> : <Icons.panelRight data-icon="inline-only" />}
       </button>
-      <button className="icon-button" type="button" aria-label="Close assistant" title="Close" onClick={onClose}>
-        <Icons.close data-icon="inline-only" />
-      </button>
+      {isPanel ? null : (
+        <button className="icon-button" type="button" aria-label="Close assistant" title="Close" onClick={onClose}>
+          <Icons.close data-icon="inline-only" />
+        </button>
+      )}
     </header>
   );
 }

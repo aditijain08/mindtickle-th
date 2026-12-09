@@ -1,19 +1,19 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Icons } from "../../icons";
 import { FEEDBACK_REASONS, type Feedback, type FeedbackReason } from "../types";
 
 type AnswerFeedbackProps = {
   feedback?: Feedback;
   onChange: (feedback: Feedback | null) => void;
-  /** Shown under the rating line, above the form (e.g. the answer's source list). */
+  /** Shown under the rating line (e.g. the answer's source list). */
   children?: ReactNode;
 };
 
 /**
- * 👍 / 👎 under a finished answer. 👎 opens an optional "what went wrong" form
- * (reasons and a note); Send or Skip closes it, Esc skips, and focus returns to
- * 👎. Pressing 👎 again reopens the form with what was sent, where the rating
- * can also be removed. A second 👍 withdraws a 👍 (it carries no details).
+ * 👍 / 👎 under a finished answer. The chosen thumb fills in; nothing else moves.
+ * 👎 records the rating at once and opens a small dialog asking what went wrong
+ * (optional). Pressing 👎 again reopens it with what was sent, where the rating
+ * can also be removed. A second 👍 withdraws a 👍.
  */
 export function AnswerFeedback({ feedback, onChange, children }: AnswerFeedbackProps) {
   const [isAsking, setIsAsking] = useState(false);
@@ -22,7 +22,7 @@ export function AnswerFeedback({ feedback, onChange, children }: AnswerFeedbackP
 
   function rate(next: "up" | "down") {
     if (next === "down" && rating === "down") {
-      setIsAsking((open) => !open);
+      setIsAsking(true);
       return;
     }
     if (next === "up" && rating === "up") {
@@ -60,96 +60,118 @@ export function AnswerFeedback({ feedback, onChange, children }: AnswerFeedbackP
           className="icon-button feedback-button"
           type="button"
           aria-label="Bad answer"
-          title="Bad answer"
+          title={rating === "down" ? "Bad answer (add details)" : "Bad answer"}
           aria-pressed={rating === "down"}
-          aria-expanded={rating === "down" ? isAsking : undefined}
+          aria-haspopup="dialog"
           onClick={() => rate("down")}
         >
           <Icons.thumbsDown data-icon="inline-only" />
         </button>
-        {rating && !isAsking ? (
-          <span className="feedback-thanks">
-            {rating === "up" ? "Thanks for the feedback." : feedback?.reasons?.length || feedback?.note ? "Thanks. We'll use this to improve answers." : "Thanks for the feedback."}
-          </span>
-        ) : null}
       </div>
       {children}
-      {isAsking ? <FeedbackForm initial={feedback} onDone={finish} /> : null}
+      {isAsking ? <FeedbackDialog initial={feedback} onDone={finish} /> : null}
     </>
   );
 }
 
-type FeedbackFormProps = {
+type FeedbackDialogProps = {
   initial?: Feedback;
   onDone: (details?: { reasons: FeedbackReason[]; note: string } | "remove") => void;
 };
 
-function FeedbackForm({ initial, onDone }: FeedbackFormProps) {
+/** A modal <dialog>: the browser traps focus, makes the rest inert and draws the backdrop. */
+function FeedbackDialog({ initial, onDone }: FeedbackDialogProps) {
   const [reasons, setReasons] = useState<FeedbackReason[]>(initial?.reasons ?? []);
   const [note, setNote] = useState(initial?.note ?? "");
   const isEdit = !!(initial?.reasons?.length || initial?.note);
-  const legendId = useId();
-  const firstRef = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  // Every way out goes through onDone once, including closes the browser makes itself (e.g. a back gesture).
+  const doneRef = useRef(false);
+  const done: typeof onDone = (details) => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    onDone(details);
+  };
 
-  useLayoutEffect(() => firstRef.current?.focus(), []);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    // No close() on cleanup: unmounting removes it from the top layer anyway, and a close() here would
+    // fire onClose (and end the feedback) when React re-runs effects in development.
+    if (!dialog.open) dialog.showModal();
+    // Start on the first reason (React keeps autoFocus to itself, so the dialog can't see it).
+    dialog.querySelector<HTMLElement>(".feedback-reason")?.focus();
+  }, []);
 
   const toggle = (reason: FeedbackReason) =>
     setReasons((current) => (current.includes(reason) ? current.filter((r) => r !== reason) : [...current, reason]));
 
   return (
-    <form
-      className="feedback-form"
-      aria-labelledby={legendId}
-      onSubmit={(event) => {
-        event.preventDefault();
-        onDone({ reasons, note: note.trim() });
-      }}
+    <dialog
+      ref={dialogRef}
+      className="feedback-dialog"
+      aria-labelledby={titleId}
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
-        event.preventDefault(); // handled here, so the assistant's Escape rule skips it
-        onDone();
+        event.preventDefault(); // closes this dialog only; the assistant's Escape rule skips it
+        done();
+      }}
+      onClose={() => done()}
+      onClick={(event) => {
+        // A click on the backdrop (the dialog element itself, outside its content) closes it.
+        if (event.target === event.currentTarget) done();
       }}
     >
-      <p className="feedback-legend" id={legendId}>
-        What went wrong? <span>Optional</span>
-      </p>
-      <div className="feedback-reasons">
-        {FEEDBACK_REASONS.map((reason, index) => (
-          <button
-            key={reason}
-            ref={index === 0 ? firstRef : undefined}
-            className="feedback-reason"
-            type="button"
-            aria-pressed={reasons.includes(reason)}
-            onClick={() => toggle(reason)}
-          >
-            {reasons.includes(reason) ? <Icons.check data-icon="inline-start" aria-hidden="true" /> : null}
-            {reason}
+      <form
+        className="feedback-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          done({ reasons, note: note.trim() });
+        }}
+      >
+        <div className="feedback-dialog-head">
+          <h2 id={titleId} className="feedback-legend">
+            What went wrong?
+          </h2>
+          <button className="icon-button" type="button" aria-label="Close" onClick={() => done()}>
+            <Icons.close data-icon="inline-only" />
           </button>
-        ))}
-      </div>
-      <label className="sr-only" htmlFor={`${legendId}-note`}>
-        Anything else
-      </label>
-      <input
-        id={`${legendId}-note`}
-        className="feedback-note"
-        value={note}
-        placeholder="Anything else? (optional)"
-        autoComplete="off"
-        onChange={(event) => setNote(event.target.value)}
-      />
-      <div className="feedback-actions">
-        <button className="button-link" type="button" onClick={() => onDone("remove")}>
-          Remove rating
-        </button>
-        <button className="button-quiet" type="button" onClick={() => onDone()}>
-          {isEdit ? "Cancel" : "Skip"}
-        </button>
-        <button className="button-primary" type="submit" disabled={reasons.length === 0 && !note.trim()}>
-          Send
-        </button>
-      </div>
-    </form>
+        </div>
+        <p className="feedback-sub">Optional. It helps us improve answers.</p>
+        <div className="feedback-reasons" role="group" aria-label="Reasons">
+          {FEEDBACK_REASONS.map((reason) => (
+            <button key={reason} className="feedback-reason" type="button" aria-pressed={reasons.includes(reason)} onClick={() => toggle(reason)}>
+              {reasons.includes(reason) ? <Icons.check data-icon="inline-start" aria-hidden="true" /> : null}
+              {reason}
+            </button>
+          ))}
+        </div>
+        <label className="sr-only" htmlFor={`${titleId}-note`}>
+          Anything else
+        </label>
+        <textarea
+          id={`${titleId}-note`}
+          className="feedback-note"
+          value={note}
+          rows={3}
+          placeholder="What should the answer have said? (optional)"
+          onChange={(event) => setNote(event.target.value)}
+        />
+        <div className="feedback-actions">
+          {isEdit ? (
+            <button className="button-link" type="button" onClick={() => done("remove")}>
+              Remove rating
+            </button>
+          ) : null}
+          <button className="button-quiet" type="button" onClick={() => done()}>
+            {isEdit ? "Cancel" : "Skip"}
+          </button>
+          <button className="button-primary" type="submit" disabled={reasons.length === 0 && !note.trim()}>
+            Send
+          </button>
+        </div>
+      </form>
+    </dialog>
   );
 }

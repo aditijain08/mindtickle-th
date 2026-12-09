@@ -1,7 +1,6 @@
 import { useId, type CSSProperties } from "react";
 import type { CallMoments as CallMomentsData } from "../../../mock/types";
 import type { EvidenceSource } from "../types";
-import { momentItemId } from "../citations";
 import { indexOfSource } from "./ArtifactView";
 import { SourceChip } from "./SourceChip";
 
@@ -16,21 +15,13 @@ type CallMomentsProps = {
 /** Exact transcript lines, quoted, each one click from its place in the call. */
 export function CallMoments({ turnId, data, moments, onOpenSource }: CallMomentsProps) {
   const titleId = useId();
-  // Only the first quote of a line gets the id the call page links to, so ids stay unique.
-  const seen = new Set<string>();
-  const targetId = (moment: EvidenceSource) => {
-    const key = `${moment.callId}@${moment.timestamp}`;
-    if (seen.has(key)) return undefined;
-    seen.add(key);
-    return momentItemId(turnId, moment);
-  };
 
   return (
     <section className="call-moments" aria-labelledby={titleId}>
       <h3 id={titleId} className="call-moments-title">{data.title}</h3>
       <ol className="moment-list">
         {data.moments.map((moment, index) => (
-          <li key={`${index}:${moment.callId}@${moment.timestamp}`} className="moment" id={targetId(moment)} tabIndex={-1} style={{ "--i": index } as CSSProperties}>
+          <li key={`${index}:${moment.callId}@${moment.timestamp}`} className="moment" style={{ "--i": index } as CSSProperties}>
             <blockquote className="moment-quote">
               <p>{moment.quote}</p>
             </blockquote>

@@ -1,7 +1,6 @@
 import { useId, type CSSProperties } from "react";
 import type { CoachingCard as CoachingCardData } from "../../../mock/types";
 import type { EvidenceSource } from "../types";
-import { skillRowId } from "../citations";
 import { indexOfSource } from "./ArtifactView";
 import { ScoreMeter } from "./ScoreMeter";
 import { SourceChip } from "./SourceChip";
@@ -28,7 +27,7 @@ export function CoachingCard({ turnId, card, moments, onOpenSource }: CoachingCa
 
       <ul className="skill-rows">
         {card.rows.map((row, index) => (
-          <li key={row.id} className="skill-row" id={skillRowId(turnId, row.id)} tabIndex={-1} style={{ "--i": index } as CSSProperties}>
+          <li key={row.id} className="skill-row" style={{ "--i": index } as CSSProperties}>
             <div className="skill-head">
               <h4 className="skill-name">{row.skill}</h4>
               <ScoreMeter score={row.score} skill={row.skill} />

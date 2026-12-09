@@ -1,34 +1,37 @@
 import { forwardRef, useEffect, useRef, useState, type FormEvent } from "react";
-import type { DraftRequest } from "../AssistantProvider";
 import { useDictation, type DictationEvent } from "../useDictation";
 import { Icons } from "../../icons";
 
 type ComposerProps = {
   isOpen: boolean;
   isLive: boolean;
-  /** The current conversation's title, when there is one. */
-  conversationTitle?: string;
+  /** There is a current conversation (Enter on the empty, collapsed input brings it back). */
+  hasConversation: boolean;
+  /** The collapsed hint for this page, e.g. "Ask about Brookfield · Initial discovery". */
+  hint: string;
+  /** A suggested question waiting in the empty input: Enter asks it, → types it in to edit. */
+  suggestion?: string;
   onAsk: (prompt: string) => void;
   onStop: () => void;
   /** Open the assistant without asking (a click on the input, or Enter while it is empty). */
   onOpen: (reason: "focus" | "click") => void;
-  /** A question a page asked to type in ("Ask about this"). Each new `key` replaces the draft. */
-  prefill?: DraftRequest;
-  /** Overrides the placeholder, e.g. "Ask about this call" beside a call. */
-  placeholder?: string;
   /** Status for the assistant's live region (dictation started, stopped, failed). */
   onAnnounce: (message: string) => void;
 };
 
+const UNSUPPORTED = "Voice input isn't available in this browser. Type your question, or open Aria in Chrome or Safari.";
+
 /**
- * The input. It is always mounted: collapsed it is the whole assistant; open,
- * it stays where it was and the conversation card grows above it.
+ * The input. It is always mounted: collapsed it is a slim pill (its buttons appear
+ * on focus); open, it stays where it was and the conversation card grows above it.
  */
 export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Composer(
-  { isOpen, isLive, conversationTitle, onAsk, onStop, onOpen, prefill, placeholder: placeholderOverride, onAnnounce },
+  { isOpen, isLive, hasConversation, hint, suggestion, onAsk, onStop, onOpen, onAnnounce },
   inputRef,
 ) {
   const [draft, setDraft] = useState("");
+  const isEmpty = !draft.trim();
+  const offered = isOpen && isEmpty ? suggestion : undefined;
 
   // Dictation adds to what is already typed; the final words stay in the input to check and send.
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
@@ -54,6 +57,9 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
         return;
     }
   });
+  // Errors (blocked, no microphone, no speech service) only show their note: the next press tries again,
+  // since a permission or connection can come back. Only a browser without the API is "unavailable".
+  const voiceUnavailable = !dictation.isSupported ? UNSUPPORTED : null;
 
   // Back to the input when dictation ends, unless Jordan has moved on to something else.
   function focusInput() {
@@ -66,10 +72,9 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
   }
 
   function toggleDictation() {
-    if (!dictation.isSupported) {
-      const message = "Voice input isn't available in this browser. Try Chrome, Edge or Safari.";
-      setVoiceNote(message);
-      onAnnounce(message);
+    if (voiceUnavailable) {
+      setVoiceNote(voiceUnavailable);
+      onAnnounce(voiceUnavailable);
       return;
     }
     if (dictation.isListening) {
@@ -80,30 +85,23 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
     dictation.start();
   }
 
-  // A note about voice (an error, or "not available") clears once Jordan types or tries again.
+  function dismissVoiceNote() {
+    setVoiceNote(null);
+    focusInput();
+  }
+
+  // A note about voice clears by itself, when Jordan types, or from its × (or Esc).
   useEffect(() => {
     if (!voiceNote) return;
-    const timer = window.setTimeout(() => setVoiceNote(null), 6000);
+    const timer = window.setTimeout(() => setVoiceNote(null), 8000);
     return () => window.clearTimeout(timer);
   }, [voiceNote]);
 
-  // Type the page's question in (the parent focuses the input and only sends a prefill when it is empty).
-  useEffect(() => {
-    if (!prefill) return;
-    dictation.cancel();
-    setDraft(prefill.prompt);
-  }, [prefill?.key]); // eslint-disable-line react-hooks/exhaustive-deps -- a new request is a new key
-  const hasConversation = conversationTitle !== undefined;
-
-  const placeholder = dictation.isListening ? "Listening…" : placeholderOverride ?? (!hasConversation
-    ? "Ask about your team, calls or deals"
-    : isOpen
-      ? "Ask a follow-up"
-      : `Continue: ${conversationTitle}`);
+  const placeholder = dictation.isListening ? "Listening…" : isOpen ? suggestion ?? "Ask anything" : hint;
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const prompt = draft.trim();
+    const prompt = draft.trim() || offered;
     if (!prompt) return;
     // Sent mid-dictation: drop the words still arriving, or they'd refill the input.
     dictation.cancel();
@@ -111,23 +109,31 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
     setDraft("");
   }
 
+  const describedBy = offered ? "assistant-prompt-hint" : hasConversation && !isOpen ? "assistant-prompt-hint" : undefined;
+
   return (
     <form
       className="assistant-composer"
       aria-label="AI Assistant"
       data-listening={dictation.isListening || undefined}
+      data-has-draft={!isEmpty || undefined}
       onSubmit={submit}
       onKeyDown={(event) => {
-        // Esc while listening (from the input or the mic button) stops listening only;
+        if (event.key !== "Escape") return;
+        // Esc stops listening, or closes the voice note, and nothing else;
         // preventDefault tells the assistant's Escape rule to skip it.
-        if (event.key === "Escape" && dictation.isListening) {
+        if (dictation.isListening) {
           event.preventDefault();
           dictation.stop();
+        } else if (voiceNote) {
+          event.preventDefault();
+          dismissVoiceNote();
         }
       }}
     >
+      <Icons.sparkles className="composer-mark" aria-hidden="true" />
       <label className="sr-only" htmlFor="assistant-prompt">
-        {hasConversation ? "Ask a follow-up" : "Ask AI Assistant anything"}
+        Ask AI Assistant
       </label>
       <input
         id="assistant-prompt"
@@ -144,41 +150,60 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
         onFocus={() => onOpen("focus")}
         onPointerDown={() => onOpen("click")}
         onKeyDown={(event) => {
-          // Enter on an empty input brings back the conversation (there is no separate "show" button).
-          if (event.key === "Enter" && !draft.trim() && !isOpen && hasConversation) {
+          // → on the empty input types the suggestion in, to edit before asking (Tab still moves on).
+          if (event.key === "ArrowRight" && offered) {
+            event.preventDefault();
+            setDraft(offered);
+            return;
+          }
+          // Enter on the empty, collapsed input brings back the conversation (there is no separate "show" button).
+          if (event.key === "Enter" && isEmpty && !isOpen) {
             event.preventDefault();
             onOpen("click");
           }
         }}
-        aria-describedby={hasConversation && !isOpen ? "assistant-prompt-hint" : undefined}
+        aria-describedby={describedBy}
       />
-      {hasConversation && !isOpen ? (
+      {describedBy ? (
         <span id="assistant-prompt-hint" className="sr-only">
-          Press Enter to show the conversation.
+          {offered ? `Suggested: ${offered}. Press Enter to ask it, or Right Arrow to edit it first.` : "Press Enter to show the conversation."}
         </span>
       ) : null}
+      {offered ? (
+        <kbd className="composer-tab-hint" aria-hidden="true" title="Press → to edit the suggestion">
+          →
+        </kbd>
+      ) : null}
       {voiceNote ? (
-        <p className="voice-note" role="note">
-          {voiceNote}
-        </p>
+        <div className="voice-note" role="note">
+          <p>{voiceNote}</p>
+          <button className="icon-button" type="button" aria-label="Dismiss" title="Dismiss" onClick={dismissVoiceNote}>
+            <Icons.close data-icon="inline-only" />
+          </button>
+        </div>
       ) : null}
       <button
         className="icon-button voice-button"
         type="button"
         aria-label="Dictate a question"
-        title={!dictation.isSupported ? "Voice input isn't available in this browser" : dictation.isListening ? "Stop dictating" : "Dictate a question"}
+        title={voiceUnavailable ? "Voice input isn't available here" : dictation.isListening ? "Stop dictating" : "Dictate a question"}
         aria-pressed={dictation.isListening}
-        aria-disabled={!dictation.isSupported || undefined}
+        aria-disabled={!!voiceUnavailable || undefined}
         onClick={toggleDictation}
       >
         {dictation.isListening ? <Icons.listening data-icon="inline-only" /> : <Icons.mic data-icon="inline-only" />}
       </button>
-      {isLive && !draft.trim() ? (
+      {isLive && isEmpty ? (
         <button className="icon-button primary" type="button" aria-label="Stop answer" onClick={onStop}>
           <Icons.stop data-icon="inline-only" className="stop-icon" />
         </button>
       ) : (
-        <button className="icon-button primary" type="submit" aria-label="Ask AI Assistant" disabled={!draft.trim()}>
+        <button
+          className="icon-button primary"
+          type="submit"
+          aria-label={offered ? `Ask: ${offered}` : "Ask AI Assistant"}
+          disabled={isEmpty && !offered}
+        >
           <Icons.arrowUp data-icon="inline-only" />
         </button>
       )}

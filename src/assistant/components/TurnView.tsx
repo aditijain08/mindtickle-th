@@ -21,10 +21,12 @@ type TurnViewProps = {
   /** A citation was opened: step through `moments` starting at `index`. */
   onOpenSource: (turnId: string, moments: EvidenceSource[], index: number) => void;
   onFeedback: (turnId: string, feedback: Feedback | null) => void;
+  /** The suggestion waiting in the input. */
+  inputSuggestion?: string;
 };
 
 /** One question and its answer, in reading order: text, structured result, sources, follow-ups. */
-export function TurnView({ turn, isLatest, onAsk, onOpenSource, onFeedback }: TurnViewProps) {
+export function TurnView({ turn, isLatest, onAsk, onOpenSource, onFeedback, inputSuggestion }: TurnViewProps) {
   const promptId = useId();
   const askedOnPage = turn.askedOn.name !== "home";
   const moments = useMemo(() => sourcesOf(turn.artifact), [turn.artifact]);
@@ -81,7 +83,10 @@ export function TurnView({ turn, isLatest, onAsk, onOpenSource, onFeedback }: Tu
             )}
           </div>
         ) : null}
-        {isLatest && turn.phase === "done" ? <Suggestions items={turn.suggestions} onAsk={onAsk} /> : null}
+        {/* A lone follow-up already waiting in the input isn't repeated as a chip; otherwise chips offer the choice. */}
+        {isLatest && turn.phase === "done" && !(turn.suggestions.length === 1 && turn.suggestions[0] === inputSuggestion) ? (
+          <Suggestions items={turn.suggestions} onAsk={onAsk} />
+        ) : null}
       </div>
     </article>
   );

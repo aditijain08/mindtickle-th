@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PROMPTS, streamAnswer } from "../../mock/streamAnswer";
-import { citationsForCall, citedCalls, leadInTimestamps, sourcesOf } from "./citations";
+import { citedCalls, sourcesOf } from "./citations";
 import { createAssistantController } from "./controller";
 import { currentConversation, initialState, liveTurn, reducer } from "./reducer";
 import { createAssistantStore, STORAGE_KEY } from "./store";
@@ -162,7 +162,7 @@ describe("controller", () => {
 });
 
 describe("citations", () => {
-  it("lists the cited calls and the citations into one call", async () => {
+  it("lists the cited calls", async () => {
     const store = createAssistantStore(null);
     const controller = createAssistantController(store, instantAsk);
     await controller.ask(PROMPTS.overview, home);
@@ -172,17 +172,6 @@ describe("citations", () => {
     expect(sourcesOf(overview.artifact)).toHaveLength(5);
     expect(citedCalls(overview.artifact).map((call) => call.callId)).toEqual(["c3", "c1", "c2", "c4", "c6"]);
     expect(citedCalls(stakeholders.artifact).map((call) => call.callId)).toEqual(["c2", "c4", "c6"]);
-
-    const onC6 = citationsForCall(currentConversation(store.getState()), "c6");
-    expect(onC6.map((citation) => citation.reason)).toEqual([
-      "Stakeholder discovery",
-      "Calls that ended without mapping the decision",
-    ]);
-  });
-
-  it("finds the lines leading up to a cited line", () => {
-    expect(leadInTimestamps("c6", "14:02")).toEqual(["10:50", "11:30", "12:40"]);
-    expect(leadInTimestamps("c6", "nope")).toEqual([]);
   });
 });
 

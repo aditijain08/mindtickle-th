@@ -13,7 +13,7 @@ Areas 1 (Entry and exit) and 5 (After the first answer) get less polish, but the
 
 ## Flow
 
-1. **Collapsed.** The input sits at the bottom centre. If a conversation exists, the input shows "Continue: …".
+1. **Collapsed.** A slim pill at the bottom centre with a hint for this page ("Ask about Marcus's calls"); its mic and send buttons appear on focus. Enter on the empty pill reopens the conversation.
 2. **Zero state.** Focusing an empty conversation shows the 3 prompts the demo can answer as chips.
 3. **Ask.** The input grows into a floating panel above it. The panel and the input are one object.
 4. **Thinking.** Each status event becomes a step with a ✓ and a timer. The "Reviewing 6 discovery calls" step can expand to list Marcus's 6 real calls from `CALLS`. When text arrives, the steps collapse to one line, "Reviewed 6 calls · 3.2s", which can be expanded again.
@@ -22,8 +22,8 @@ Areas 1 (Entry and exit) and 5 (After the first answer) get less polish, but the
 7. **Page and answer together.** While the call is open, Jordan keeps asking in the side panel. "Return to inline" moves the panel back into the floating panel.
 8. **Conversations.** "← All conversations" opens a list view: "+" for a new one, collapsible **Active** (open, up to 6) and **Archived** (closed) sections, each shown only when it has conversations. Each row can be archived, restored or deleted (immediately, no confirm).
 9. **Feedback.** Every finished answer has 👍 / 👎. 👎 opens a short form (reasons, optional note); it is stored with the turn and can be changed or removed.
-10. **Asking about the page.** The zero state suggests questions for the page Jordan is on and offers "Pick up where you left off". Small "Ask about this" hints on Home, Calls and the call page type a question in.
-11. **Call view.** On a call the panel header is the call's name, a dropdown of the calls this conversation cites. Below: claims with scores and timestamp links, and questions about the call. "← Back to conversation" returns to the thread.
+10. **Asking about the page.** The zero state suggests questions for the page Jordan is on and offers "Pick up where you left off". The first suggestion waits in the open input: Enter asks it, → types it in to edit. Chips show only when there is more than one. The pages themselves carry no AI hints or badges.
+11. **Side panel.** The same conversation, docked beside the page. Its only extra is pointing into the product: an opened source highlights its transcript line. No close button: it docks back to floating, or is resized.
 13. **Page questions.** After a page change mid-conversation, questions about the new page sit above the input until Jordan asks from that page.
 12. **Voice.** The mic dictates into the input; nothing is sent until Jordan presses Enter.
 
@@ -45,11 +45,11 @@ inline | panel ──close / Esc──▶ collapsed             (conversation ke
 
 Esc acts on the innermost thing first and does one step per press:
 
-1. **Inner layers handle Esc themselves first:** the feedback form (closes), dictation (stops listening, keeps the words).
+1. **Inner layers handle Esc themselves first:** the feedback dialog (closes), dictation (stops listening, keeps the words), the voice note (closes).
 2. **Stream running:** stop it (abort the signal). The turn keeps its partial text and is marked "Stopped". Focus stays where it was.
-3. **Conversations list or call view:** back to the conversation, focus on the control that leads there again.
+3. **Conversations list:** back to the conversation, focus on "← All conversations".
 4. **Inline form:** collapse to the input. The conversation is kept.
-5. **Panel form, focus inside the panel:** return focus to the page (the cited transcript line on a call, or the page heading). The panel stays open, because it sits next to the page rather than over it. A second Esc does nothing; the panel closes from its Close button, or "Return to floating" sends it back above the input.
+5. **Panel form, focus inside the panel:** return focus to the page (the cited transcript line on a call, or the page heading). The panel stays open, because it sits next to the page rather than over it. A second Esc does nothing; "Return to floating" sends it back above the input.
 6. **Mobile sheet:** step down from full to half, then collapse. This also works when focus is on the page under a half sheet (e.g. on the cited line), through a document listener that runs only while the sheet is open.
 
 Esc never deletes a conversation.
@@ -59,14 +59,12 @@ Esc never deletes a conversation.
 - **Submit:** focus stays in the input so Jordan can type a follow-up. Status changes are announced; focus is never pulled into the panel mid-stream.
 - **Opening without a submit** (a click on the "Continue" input): focus goes to the input. The latest turn scrolls into view.
 - **Collapse** (Esc or Close): focus returns to the input.
-- **Source chip:** the call view focuses the cited transcript line, and the conversation moves into the side panel without taking focus. On narrow screens the sheet drops to half height, the line lands near the top of the page above it, and focus is on the line.
+- **Source chip:** the call page focuses the cited transcript line, and the conversation moves into the side panel without taking focus. On narrow screens the sheet drops to half height, the line lands near the top of the page above it, and focus is on the line.
 - **Call picker:** switching calls keeps focus on the dropdown; the page scrolls to that call's first cited line without taking focus, and the switch is announced.
-- **Citation badge on the call page:** focus moves to the coaching row or quoted moment it comes from, which flashes once (a steady tint with reduced motion).
 - **Inline → panel or panel → inline**, triggered from the header: focus moves to the same toggle button in its new position, so Jordan stays oriented.
 - **Suggestion chip:** sends the prompt and moves focus to the input.
 - **Conversations list:** opening it focuses the open conversation's row (else the first row); opening a row focuses the input; archiving, restoring or deleting moves focus to the neighbouring row (or a section toggle when it empties, or "← Back" when nothing is left). Delete is immediate. "← Back" returns focus to "← All conversations".
-- **Call view:** "← Back to conversation" returns to the thread and focuses the call link that reopens the view. A claim's timestamp focuses its transcript line.
-- **Answer feedback:** 👎 opens the form with focus on its first control; closing it returns focus to 👎.
+- **Answer feedback:** 👎 opens a modal `<dialog>` with focus on the first reason; closing it returns focus to 👎.
 - **Panel edge:** a focusable separator (`role="separator"`, `aria-valuenow`): ←/→ resize (Shift for bigger steps), Home/End for min/max, double-click to reset. The width is remembered.
 - **Dictation:** focus stays on the mic button while listening; when it ends, focus returns to the input unless Jordan has moved elsewhere.
 - **Mobile sheet (full height):** a modal dialog. The page behind is `inert`, Tab cycles inside the sheet, and focus moves to the input if it was on the page. At half height it is not modal, because the page above stays usable. Collapsing returns focus to the input.
@@ -175,7 +173,7 @@ type AssistantState = {
 - **One store, one reducer.** `store.ts` holds `AssistantState` and is read with `useSyncExternalStore`. There's no extra library. Context isn't used for the state itself, so a text delta re-renders only the components that select it.
 - **Actions:** `ask`, `status`, `text`, `artifact`, `suggestions`, `done`, `stop`, `newConversation`, `openConversation`, `archiveConversation`, `unarchiveConversation`, `deleteConversation`, `setFeedback`, `setForm`, `openSource`, `stepSource`, `clearSource`, `hydrate`. The reducer is pure and tested with Vitest.
 - **Streaming loop.** `controller.ask(prompt, route)` aborts any running turn, dispatches `ask`, then runs `for await (event of client.ask(prompt, signal))` and dispatches one action per event. If the stream returns without `done`, it was aborted, so the turn becomes `stopped`.
-- **Persistence.** The store subscribes to itself and writes `conversations` and `currentId` to `localStorage` (key `aria.assistant.v1`), throttled to one write per 500 ms and flushed on `done`. On load, a turn still in `thinking` or `streaming` is rewritten to `stopped`, because the stream didn't survive the reload. `form` is not persisted: the assistant always starts collapsed, with "Continue: …" in the input.
+- **Persistence.** The store subscribes to itself and writes `conversations` and `currentId` to `localStorage` (key `aria.assistant.v1`), throttled to one write per 500 ms and flushed on `done`. On load, a turn still in `thinking` or `streaming` is rewritten to `stopped`, because the stream didn't survive the reload. `form` is not persisted: the assistant always starts collapsed.
 - **Local UI state stays local.** Menu open/closed, expanded thinking steps, and hover all use `useState` inside the component. Only state that two places need goes in the store: the panel and the transcript both need `activeSource`, and the shell needs `form`.
 - **Shell access.** `AssistantProvider` exposes `useCitationsFor(callId)` and `useAssistantForm()`. `App.tsx` reads `form` to open the panel column and compact the sidebar. `CallPage.tsx` reads citations to mark transcript rows. Neither imports the store directly.
 
@@ -189,9 +187,8 @@ AssistantExperience               picks Surface variant from form + viewport; mo
 │   └─ ZeroStatePrompts           the 3 demo prompts when the thread is empty
 ├─ Surface  variant=inline|panel|sheet
 │   ├─ PanelResizer               panel only: drag edge / arrow keys, width remembered
-│   ├─ SurfaceHeader              ← All conversations | ← Back · New · Inline⇄Panel toggle · Close
+│   ├─ SurfaceHeader              ← All conversations · New · Inline⇄Panel toggle · Close (not in the panel)
 │   ├─ ConversationList           view="list": Active / Archived, archive · restore · delete
-│   ├─ CallView                   view="call": claims on this call + call questions (header: CallPicker)
 │   ├─ PagePrompts                after a page change: questions about the new page, above the input
 │   └─ Thread                     scroll container (focusable, labelled; not a live region)
 │       └─ TurnView  ×n           one question + answer (article)
@@ -211,8 +208,7 @@ AssistantExperience               picks Surface variant from form + viewport; mo
 
 Shell side (reads AssistantProvider):
   App.tsx       grid column for Surface variant=panel; auto-compact sidebar below 1280px
-  CallPage.tsx  CitationBadge on cited transcript rows; "N lines used as evidence" in header
-  AskHint       "Ask about this" buttons on Home, Calls and the call page (prefill the input)
+  CallPage.tsx  highlights the line in the route (`?t=`); no AI badges or hints on pages
 ```
 
 ### Responsibilities and contracts
@@ -230,12 +226,10 @@ Shell side (reads AssistantProvider):
 | `CoachingCard` | `CoachingCard` | — | — | `<section>` with heading; rows as a list |
 | `ScoreMeter` | `score`, max 5 | — | — | `role="meter"`, `aria-valuenow`, visible "4.1 / 5" |
 | `SourceChip` | `EvidenceSource`, sibling sources | — | `openSource` (navigate + panel) | link with full label: "Northgate, Aug 13, 27:05" |
-| `CallView` | `useCitationsFor(route.id)` | — | `openSource`, `ask` | section with heading; claims as a list |
 | `AnswerFeedback` | `turn.feedback` | form open | `setFeedback` | `aria-pressed` toggles; form is a labelled group |
 | `PanelResizer` | width, max | drag | resize, commit | `role="separator"` with value; keys |
 | `Suggestions` | `suggestions` | — | `ask` | button list |
 | `LiveRegion` | store subscription | message queue | — | `aria-live="polite"` |
-| `CitationBadge` (shell) | citation for row | — | scroll panel to the matching row | button: "Cited for Stakeholder discovery, show in assistant" |
 
 ### Rules that keep it extensible
 
@@ -247,7 +241,7 @@ Shell side (reads AssistantProvider):
 
 **Shell changes (kept small):**
 - `App.tsx`: the grid's third column, already marked as the layout seam, holds the side panel. Wrap the tree in `AssistantProvider`.
-- `CallPage.tsx`: renders `CitationBadge` on cited transcript rows and "N moments cited by Assistant" in the header.
+- `CallPage.tsx`: highlights and focuses the transcript line named in the route.
 
 ## Build order
 
@@ -281,3 +275,12 @@ Steps:
 - Conversations: Active and Archived are accordions, each shown only when non-empty; delete is immediate.
 - Page questions above the input after a page change.
 - Answers: sources and 👍 / 👎 share one plain footer line; what they open wraps below it.
+
+## Feedback v3 (built)
+
+- Side panel = the same conversation, docked; it differs from floating only by pointing into the product (the opened line is highlighted). Call view, call dropdown and "Findings on" banner removed; no close button in the panel.
+- Pages carry no AI badges or hints ("Evidence for…", "N lines used as evidence", "Ask about…" chips).
+- Suggestions live in the input: the first waits as the placeholder (Enter asks it, → edits it); chips only for a choice. The collapsed pill is slim and its hint follows the page.
+- 👍 / 👎 fill in without any text; 👎 details are collected in a modal dialog.
+- Conversations: no back button in the list; no headings unless something is archived; deleting the last one returns to the start screen.
+- Voice: the note can be dismissed (× or Esc); a speech-service failure says the browser can't do voice here.

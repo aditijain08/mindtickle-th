@@ -29,3 +29,22 @@ export function startersFor(route: Route): { lead: string; prompts: string[] } {
 export function pageKey(route: Route): string {
   return route.name === "call" ? `call:${route.id}` : route.name;
 }
+
+/** The collapsed input's hint: what Jordan can ask about on this page. */
+export function pageHint(route: Route): string {
+  switch (route.name) {
+    case "call": {
+      const call = findCall(route.id);
+      return call ? `Ask about ${call.title}` : "Ask about this call";
+    }
+    case "calls":
+      return "Ask about Marcus's calls";
+    case "home":
+      return "Ask about your team, calls or deals";
+  }
+}
+
+/** A question whose answer depends on the page it is asked on ("Summarise this call"). */
+export function isPagePrompt(prompt: string): boolean {
+  return (Object.values(PAGE_PROMPTS) as string[]).includes(prompt);
+}

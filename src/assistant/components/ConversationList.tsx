@@ -15,8 +15,9 @@ type ConversationListProps = {
 };
 
 /**
- * All conversations, in two collapsible sections: Active (open to start) and
- * Archived (closed to start). A section only exists while it has conversations.
+ * All conversations. With nothing archived it is one plain list; otherwise two
+ * collapsible sections, Active (open to start) and Archived (closed to start),
+ * each shown only while it has conversations.
  * Each row opens its conversation and has archive (or restore) and delete;
  * delete is immediate. Focus never drops to <body>: after a row leaves its
  * section, the next row (or the previous, or a section toggle) is focused.
@@ -50,8 +51,9 @@ export function ConversationList({ conversations, currentId, onOpen, onArchive, 
     if (root.querySelector(`[data-section="${target.section}"] [data-row-id="${target.id}"]`)) return;
     const rows = [...root.querySelectorAll<HTMLElement>(`[data-section="${target.section}"] .conversation-open`)];
     const next = rows[Math.min(target.index, rows.length - 1)];
-    // Nothing left at all: the header's back button.
-    (next ?? root.querySelector<HTMLElement>(".conversation-section-toggle") ?? document.querySelector<HTMLElement>(".assistant-back"))?.focus();
+    // Nothing left in that section: the first row left anywhere (the sections may have merged into one list),
+    // else a section toggle. With nothing left at all, the parent focuses the input.
+    (next ?? root.querySelector<HTMLElement>(".conversation-open") ?? root.querySelector<HTMLElement>(".conversation-section-toggle"))?.focus();
   });
 
   function leaveSection(id: string, section: Section, index: number, act: () => void) {
@@ -59,10 +61,77 @@ export function ConversationList({ conversations, currentId, onOpen, onArchive, 
     act();
   }
 
+  function renderRows(section: Section, items: Conversation[], rowsId: string, isExpanded: boolean) {
+    return (
+      <ul className="conversation-rows" id={rowsId} hidden={!isExpanded}>
+        {items.map((conversation, index) => {
+          const isCurrent = conversation.id === currentId;
+          const questions = conversation.turns.length;
+          return (
+            <li key={conversation.id} className="conversation-row" data-row-id={conversation.id} data-current={isCurrent || undefined}>
+              <button
+                className="conversation-open"
+                type="button"
+                aria-current={isCurrent ? "true" : undefined}
+                onClick={() => onOpen(conversation.id)}
+              >
+                <span className="conversation-title">{conversation.title}</span>
+                <span className="conversation-meta">
+                  {isCurrent ? <span className="conversation-now">Open now · </span> : null}
+                  {whenLabel(conversation.updatedAt)} · {questions} {questions === 1 ? "question" : "questions"}
+                </span>
+              </button>
+              <span className="conversation-actions">
+                {section === "active" ? (
+                  <button
+                    className="icon-button"
+                    type="button"
+                    aria-label={`Archive “${conversation.title}”`}
+                    title="Archive"
+                    onClick={() => leaveSection(conversation.id, section, index, () => onArchive(conversation.id))}
+                  >
+                    <Icons.archive data-icon="inline-only" />
+                  </button>
+                ) : (
+                  <button
+                    className="icon-button"
+                    type="button"
+                    aria-label={`Restore “${conversation.title}” to active`}
+                    title="Restore"
+                    onClick={() => leaveSection(conversation.id, section, index, () => onRestore(conversation.id))}
+                  >
+                    <Icons.unarchive data-icon="inline-only" />
+                  </button>
+                )}
+                <button
+                  className="icon-button"
+                  type="button"
+                  aria-label={`Delete “${conversation.title}”`}
+                  title="Delete"
+                  onClick={() => leaveSection(conversation.id, section, index, () => onDelete(conversation.id))}
+                >
+                  <Icons.trash data-icon="inline-only" />
+                </button>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
   function renderSection(section: Section, title: string, items: Conversation[]) {
     if (items.length === 0) return null;
-    const isExpanded = expanded[section];
     const rowsId = `conversations-${section}`;
+    // Nothing archived: every conversation is active, so no headings at all.
+    if (archived.length === 0) {
+      return (
+        <section data-section={section} aria-label="Conversations">
+          {renderRows(section, items, rowsId, true)}
+        </section>
+      );
+    }
+    const isExpanded = expanded[section];
     return (
       <section data-section={section} aria-labelledby={`${rowsId}-title`}>
         <h3 className="conversation-section-title" id={`${rowsId}-title`}>
@@ -78,60 +147,7 @@ export function ConversationList({ conversations, currentId, onOpen, onArchive, 
             <span className="conversation-section-count">{items.length}</span>
           </button>
         </h3>
-        <ul className="conversation-rows" id={rowsId} hidden={!isExpanded}>
-          {items.map((conversation, index) => {
-            const isCurrent = conversation.id === currentId;
-            const questions = conversation.turns.length;
-            return (
-              <li key={conversation.id} className="conversation-row" data-row-id={conversation.id} data-current={isCurrent || undefined}>
-                <button
-                  className="conversation-open"
-                  type="button"
-                  aria-current={isCurrent ? "true" : undefined}
-                  onClick={() => onOpen(conversation.id)}
-                >
-                  <span className="conversation-title">{conversation.title}</span>
-                  <span className="conversation-meta">
-                    {isCurrent ? <span className="conversation-now">Open now · </span> : null}
-                    {whenLabel(conversation.updatedAt)} · {questions} {questions === 1 ? "question" : "questions"}
-                  </span>
-                </button>
-                <span className="conversation-actions">
-                  {section === "active" ? (
-                    <button
-                      className="icon-button"
-                      type="button"
-                      aria-label={`Archive “${conversation.title}”`}
-                      title="Archive"
-                      onClick={() => leaveSection(conversation.id, section, index, () => onArchive(conversation.id))}
-                    >
-                      <Icons.archive data-icon="inline-only" />
-                    </button>
-                  ) : (
-                    <button
-                      className="icon-button"
-                      type="button"
-                      aria-label={`Restore “${conversation.title}” to active`}
-                      title="Restore"
-                      onClick={() => leaveSection(conversation.id, section, index, () => onRestore(conversation.id))}
-                    >
-                      <Icons.unarchive data-icon="inline-only" />
-                    </button>
-                  )}
-                  <button
-                    className="icon-button"
-                    type="button"
-                    aria-label={`Delete “${conversation.title}”`}
-                    title="Delete"
-                    onClick={() => leaveSection(conversation.id, section, index, () => onDelete(conversation.id))}
-                  >
-                    <Icons.trash data-icon="inline-only" />
-                  </button>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+        {renderRows(section, items, rowsId, isExpanded)}
       </section>
     );
   }
@@ -140,7 +156,6 @@ export function ConversationList({ conversations, currentId, onOpen, onArchive, 
     <div ref={listRef} className="conversation-list">
       {renderSection("active", "Active", active)}
       {renderSection("archived", "Archived", archived)}
-      {conversations.length === 0 ? <p className="conversation-empty">No conversations yet. Ask something to start one.</p> : null}
     </div>
   );
 }

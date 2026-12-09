@@ -155,6 +155,22 @@
 }
 .assistant-composer input::placeholder { color: var(--text-secondary); opacity: 1; }
 .assistant[data-open="true"] .assistant-composer { margin-top: 0.5rem; }
+.composer-mark { flex: none; width: 16px; height: 16px; color: var(--accent); }
+/* "→" beside a suggestion waiting in the input: type it in to edit. */
+.composer-tab-hint {
+  flex: none; padding: 0.0625rem 0.375rem; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  font: inherit; font-size: 0.6875rem; color: var(--text-secondary); background: var(--surface);
+}
+
+/* Collapsed and idle: a slim pill, just the mark and this page's hint. Its buttons come back
+ * on focus, with a draft, or while listening. */
+.assistant[data-open="false"] { width: min(24rem, calc(100vw - var(--sidebar-w) - 3rem)); }
+.assistant[data-open="false"]:focus-within,
+.assistant[data-open="false"]:has(.assistant-composer[data-has-draft]),
+.assistant[data-open="false"]:has(.assistant-composer[data-listening]) { width: min(var(--assistant-w), calc(100vw - var(--sidebar-w) - 3rem)); }
+.assistant[data-open="false"] .assistant-composer { height: 2.75rem; padding-left: 0.875rem; }
+.assistant[data-open="false"] .assistant-composer input { font-size: 0.9375rem; }
+.assistant[data-open="false"] .assistant-composer:not(:focus-within):not([data-has-draft]):not([data-listening]) > .icon-button { display: none; }
 .icon-button.primary:disabled { background: var(--muted); color: var(--text-secondary); cursor: default; }
 .stop-icon { fill: currentColor; width: 12px !important; height: 12px !important; }
 
@@ -293,7 +309,7 @@
 /* ---------- Answer footer: sources and rating on one line ---------- */
 .turn-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; font-size: 0.8125rem; }
 .turn-footer > .feedback-buttons { margin-left: auto; }
-.turn-footer > .sources-list, .turn-footer > .feedback-form { flex-basis: 100%; }
+.turn-footer > .sources-list { flex-basis: 100%; }
 .sources-toggle {
   display: inline-flex; align-items: center; gap: 0.375rem; min-width: 0;
   margin-left: -0.375rem; padding: 0.25rem 0.375rem; border: 0; border-radius: var(--radius-md); background: transparent;
@@ -346,12 +362,6 @@
 .source-chip[aria-current="location"] svg,
 .source-chip[aria-current="location"] .source-chip-meta { color: inherit; }
 
-/* Thread targets the call page can point at */
-.skill-row:focus, .moment:focus { outline: none; }
-.skill-row:focus-visible, .moment:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-.skill-row[data-flash="true"], .moment[data-flash="true"] { animation: assistant-flash 1.6s var(--ease-out); }
-@keyframes assistant-flash { 0%, 30% { background: var(--accent-muted); } 100% { background: transparent; } }
-
 @media (max-width: 760px) {
   .assistant-header .form-toggle { display: none; }
 }
@@ -360,8 +370,6 @@
   /* Changing form is a 120 ms crossfade in place; nothing travels. */
   .assistant[data-form="panel"][data-entered-from],
   .assistant[data-form="inline"][data-entered-from="panel"] { animation: assistant-fade 120ms linear; }
-  /* The flash becomes a steady tint for the same time, so "this one" is still shown. */
-  .skill-row[data-flash="true"], .moment[data-flash="true"] { animation: none; background: var(--accent-muted); }
 }
 @keyframes assistant-fade { from { opacity: 0; } }
 @media (max-width: 760px) {
@@ -410,7 +418,6 @@
 .conversation-actions .icon-button { width: 2rem; height: 2rem; color: var(--text-secondary); }
 .conversation-actions .icon-button svg { width: 15px; height: 15px; }
 .conversation-actions .icon-button:hover { color: var(--foreground); background: color-mix(in oklch, var(--foreground) 6%, transparent); }
-.conversation-empty { margin: 0; padding: 0.25rem 0.5rem; color: var(--text-secondary); font-size: 0.875rem; }
 
 .button-quiet {
   padding: 0.3125rem 0.75rem; border-radius: var(--radius-full); font-size: 0.8125rem; font-weight: 500;
@@ -489,14 +496,14 @@
  */
 .assistant[data-form="inline"][data-thread] .assistant-surface-inner { height: min(68vh, 40rem); }
 
-/* Beside the page and in the sheet: conversation on white, input on a grey band below it. */
+/* Beside the page and in the sheet: one white column, the input at its foot like the floating card's. */
 .assistant[data-form="panel"],
-.assistant[data-form="sheet"] { background: var(--surface); }
+.assistant[data-form="sheet"] { background: var(--background); }
 .assistant[data-form="panel"] .assistant-surface,
-.assistant[data-form="sheet"] .assistant-surface { border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--border); }
+.assistant[data-form="sheet"] .assistant-surface { border-radius: 0; box-shadow: none; }
 .assistant[data-form="sheet"] .sheet-handle { background: var(--background); }
 .assistant[data-form="panel"] .assistant-composer,
-.assistant[data-form="sheet"] .assistant-composer { margin: 0.75rem; height: 3rem; box-shadow: 0 0 0 1px var(--border); }
+.assistant[data-form="sheet"] .assistant-composer { margin: 0.5rem 0.75rem 0.75rem; height: 3rem; box-shadow: 0 0 0 1px var(--border), var(--shadow-sm, 0 1px 2px rgb(0 0 0 / 0.05)); }
 
 /* The open thread's latest turn is at least one thread-height tall (--thread-h is set from
  * the thread's inner height), so its question can be pinned to the top. Only while open:
@@ -527,15 +534,20 @@
 .feedback-button:hover { color: var(--foreground); background: var(--muted); }
 .feedback-button[aria-pressed="true"] { color: var(--accent); background: var(--accent-muted); }
 .feedback-button[aria-pressed="true"] svg { fill: color-mix(in oklch, var(--accent) 22%, transparent); }
-.feedback-thanks { margin-left: 0.375rem; font-size: 0.75rem; color: var(--text-secondary); animation: assistant-fade var(--duration-base) var(--ease-out); }
 
-.feedback-form {
-  display: grid; gap: 0.625rem; padding: 0.75rem 0.875rem;
-  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
-  animation: assistant-step-in var(--duration-slow) var(--ease-out) both;
+/* 👎 details: a small modal dialog over everything. */
+.feedback-dialog {
+  width: min(28rem, calc(100vw - 2rem)); padding: 0; border: 0; border-radius: var(--radius-xl, 1rem);
+  background: var(--background); color: var(--foreground); box-shadow: var(--shadow-lg);
+  animation: assistant-dialog-in var(--duration-base) var(--ease-out);
 }
-.feedback-legend { margin: 0; font-size: 0.8125rem; font-weight: 500; }
-.feedback-legend span { margin-left: 0.25rem; font-weight: 400; color: var(--text-secondary); }
+.feedback-dialog::backdrop { background: rgb(0 0 0 / 0.32); animation: assistant-fade var(--duration-base) var(--ease-out); }
+@keyframes assistant-dialog-in { from { opacity: 0; transform: translateY(0.5rem) scale(0.98); } }
+.feedback-form { display: grid; gap: 0.75rem; padding: 1rem 1.25rem 1.25rem; }
+.feedback-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-right: -0.5rem; }
+.feedback-dialog-head .icon-button { width: 2rem; height: 2rem; color: var(--text-secondary); }
+.feedback-legend { margin: 0; font-size: 1rem; font-weight: 600; }
+.feedback-sub { margin: -0.5rem 0 0; font-size: 0.8125rem; color: var(--text-secondary); }
 .feedback-reasons { display: flex; flex-wrap: wrap; gap: 0.375rem; }
 .feedback-reason {
   display: inline-flex; align-items: center; gap: 0.25rem;
@@ -546,7 +558,7 @@
 .feedback-reason:hover { background: var(--muted); }
 .feedback-reason[aria-pressed="true"] { background: var(--accent-muted); border-color: color-mix(in oklch, var(--accent) 30%, transparent); color: var(--accent-muted-foreground); }
 .feedback-note {
-  width: 100%; padding: 0.4375rem 0.625rem; border: 1px solid var(--border); border-radius: var(--radius-md);
+  width: 100%; resize: vertical; padding: 0.5rem 0.625rem; border: 1px solid var(--border); border-radius: var(--radius-md);
   background: var(--background); font: inherit; font-size: 0.8125rem;
 }
 .feedback-note:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
@@ -563,21 +575,8 @@
 .button-primary:hover:not(:disabled) { background: color-mix(in oklch, var(--accent) 88%, black); }
 .button-primary:disabled { background: var(--muted); color: var(--text-secondary); cursor: default; }
 @media (prefers-reduced-motion: reduce) {
-  .feedback-thanks, .feedback-form { animation: none; }
+  .feedback-dialog, .feedback-dialog::backdrop { animation: none; }
 }
-
-/* ---------- "Ask about this" hints on pages ---------- */
-.ask-hint {
-  display: inline-flex; align-items: center; gap: 0.3125rem; vertical-align: baseline;
-  margin-left: 0.5rem; padding: 0.125rem 0.5rem 0.125rem 0.4375rem;
-  border: 1px dashed color-mix(in oklch, var(--accent) 40%, transparent); border-radius: var(--radius-full);
-  background: transparent; color: var(--accent-muted-foreground);
-  font-size: 0.75rem; font-weight: 500; line-height: 1.4; white-space: nowrap;
-  transition: background var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
-}
-.ask-hint svg { width: 12px; height: 12px; color: var(--accent); }
-.ask-hint:hover { background: var(--accent-muted); border-style: solid; }
-.brief-points .ask-hint { margin-left: 0.25rem; font-size: 0.8125rem; }
 
 /* ---------- Zero state: pick up where you left off ---------- */
 .continue-card {
@@ -592,59 +591,8 @@
 .continue-meta { font-size: 0.75rem; color: var(--text-secondary); }
 .continue-arrow { position: absolute; right: 0.875rem; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--text-secondary); }
 @media (prefers-reduced-motion: reduce) {
-  .ask-hint, .continue-card { transition: none; }
+  .continue-card { transition: none; }
 }
-
-/* ---------- Call view (beside a call) ---------- */
-.call-view {
-  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  display: grid; align-content: start; gap: 1.25rem; padding: 1rem 1.25rem 1.5rem;
-  animation: assistant-fade var(--duration-base) var(--ease-out);
-}
-.call-view-meta { margin: 0; font-size: 0.8125rem; color: var(--text-secondary); }
-.call-view-section { display: grid; gap: 0.5rem; }
-.call-view-section .suggestions { margin: 0; }
-.call-view-empty { margin: 0; font-size: 0.875rem; color: var(--text-secondary); }
-.claim-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
-.claim {
-  display: grid; gap: 0.375rem; padding: 0.75rem 0.875rem;
-  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
-}
-.claim-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
-.claim-reason { font-weight: 500; }
-.claim-from { margin: 0; font-size: 0.75rem; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.claim-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.375rem; }
-.claim-line {
-  display: inline-flex; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: var(--radius-full);
-  background: var(--background); font-size: 0.75rem; font-variant-numeric: tabular-nums;
-}
-.claim-line:hover { background: var(--accent-muted); border-color: color-mix(in oklch, var(--accent) 25%, transparent); }
-.claim-line[aria-current="location"] { background: var(--accent); border-color: var(--accent); color: var(--accent-foreground); }
-.score[data-compact] .score-track { width: 3rem; }
-
-/* In the conversation beside a call: the way to that call's view. */
-.call-link {
-  flex: none; display: flex; align-items: center; gap: 0.5rem; width: 100%;
-  padding: 0.4375rem 0.75rem 0.4375rem 1rem; text-align: left;
-  border: 0; border-bottom: 1px solid var(--border); background: var(--surface);
-}
-.call-link > svg { width: 14px; height: 14px; color: var(--accent); flex: none; }
-.call-link:hover { background: var(--accent-muted); }
-.call-link:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-.call-link-text { flex: 1; min-width: 0; font-size: 0.8125rem; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.call-link-text strong { font-weight: 500; color: var(--foreground); }
-
-/* The call view's title: the call's name, switchable to another cited call. */
-.call-picker { position: relative; display: inline-flex; align-items: center; max-width: 100%; }
-.call-picker select {
-  appearance: none; max-width: 100%; min-width: 0; text-overflow: ellipsis;
-  margin-left: -0.375rem; padding: 0.25rem 1.5rem 0.25rem 0.375rem;
-  border: 0; border-radius: var(--radius-md); background: transparent;
-  font: inherit; color: inherit; cursor: pointer;
-}
-.call-picker select:hover { background: var(--muted); }
-.call-picker select:focus-visible { outline: 2px solid var(--ring); outline-offset: 0; }
-.call-picker svg { position: absolute; right: 0.375rem; width: 14px; height: 14px; color: var(--text-secondary); pointer-events: none; }
 
 /* After a page change: questions about the new page, just above the input. */
 .page-prompts {
@@ -657,9 +605,8 @@
 .page-prompts .suggestions { margin: 0; }
 .page-prompts .suggestion { padding: 0.3125rem 0.625rem; font-size: 0.8125rem; }
 @media (prefers-reduced-motion: reduce) { .page-prompts { animation: none; } }
-@media (prefers-reduced-motion: reduce) { .call-view { animation: none; } }
 
-/* Wraps the thread so it can stay mounted (hidden) behind the list and the call view. */
+/* Wraps the thread so it can stay mounted (hidden) behind the conversations list. */
 .assistant-thread-slot { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .assistant-thread-slot[hidden] { display: none; }
 
@@ -689,11 +636,16 @@
 .assistant-composer[data-listening] input::placeholder { color: var(--accent-muted-foreground); }
 .voice-note {
   position: absolute; right: 0.5rem; bottom: calc(100% + 0.5rem); z-index: 3;
-  max-width: min(22rem, calc(100% - 1rem)); margin: 0; padding: 0.5rem 0.75rem;
+  display: flex; align-items: flex-start; gap: 0.25rem;
+  max-width: min(22rem, calc(100% - 1rem)); margin: 0; padding: 0.5rem 0.25rem 0.5rem 0.75rem;
   border-radius: var(--radius-lg); background: var(--foreground); color: var(--background);
   font-size: 0.8125rem; line-height: 1.4; box-shadow: var(--shadow-md);
   animation: assistant-fade var(--duration-base) var(--ease-out);
 }
+.voice-note p { margin: 0.125rem 0; }
+.voice-note .icon-button { flex: none; width: 1.5rem; height: 1.5rem; color: inherit; opacity: 0.75; }
+.voice-note .icon-button:hover { opacity: 1; background: rgb(255 255 255 / 0.12); }
+.voice-note .icon-button svg { width: 14px; height: 14px; }
 @keyframes assistant-listening { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.6); } }
 @media (prefers-reduced-motion: reduce) {
   /* Listening is shown by the filled button, the ring and the placeholder, not by movement. */
