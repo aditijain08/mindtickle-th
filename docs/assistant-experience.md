@@ -160,12 +160,18 @@ The thread is deliberately not `role="log"`, which would read every chunk.
 
 - **State:**
   - an external store with a pure reducer (`reducer.ts`), saved to localStorage (`store.ts`);
-  - the controller owns the single AbortController.
+  - the controller owns one AbortController per running answer, so answers in other conversations keep coming.
 - **Backend seam:** `client.ts`. `ask(prompt, { askedOn, context, signal })` yields stream events; `sendFeedback` posts ratings. A real API replaces only these.
 - **Mock:**
   - `mock/streamAnswer.ts` is the original;
   - `mock/pageAnswers.ts` holds the page, review and quote answers.
-  - Every cited line is checked against the transcripts in tests (45 tests).
+  - Every cited line is checked against the transcripts in tests.
 - **UI:**
   - `AssistantExperience.tsx` owns forms, Escape, focus and docking;
   - each piece lives in `src/assistant/components/` (Composer, Thread, TurnView, ThinkingTrail, SelectionAsk, Tooltips, FeedbackDialog…).
+
+## Testing
+
+- `npm test`: 51 unit tests of the reducer, store, controller and mock answers.
+- `npm run test:e2e`: 28 browser tests (desktop and a Pixel 7) covering every area, Escape, focus, announcements, reduced motion and touch sizes.
+- Every case, including the manual ones (screen readers, real devices), is in [test-cases.md](test-cases.md).

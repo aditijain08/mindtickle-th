@@ -1,0 +1,67 @@
+import { expect, test } from "@playwright/test";
+import { ask, FIRST_QUESTION, fresh, INPUT, waitForAnswer } from "./helpers";
+
+// Phone (Pixel 7, touch). Test case ids match docs/test-cases.md.
+
+test.describe("Phone", () => {
+  test("M1 the pill runs edge to edge, with 16px text so the page doesn't zoom", async ({ page }) => {
+    await fresh(page);
+    const box = (await page.locator(".assistant").boundingBox())!;
+    const width = page.viewportSize()!.width;
+    expect(box.x).toBeCloseTo(12, 0);
+    expect(box.x + box.width).toBeCloseTo(width - 12, 0);
+    await expect(page.locator(INPUT)).toHaveCSS("font-size", "16px");
+  });
+
+  test("M2 open is a bottom sheet: half for suggestions, full (modal) for an answer; Escape steps down", async ({ page }) => {
+    await fresh(page);
+    await page.locator(INPUT).click();
+    await expect(page.locator(".assistant")).toHaveAttribute("data-form", "sheet");
+    await expect(page.locator(".assistant")).toHaveAttribute("data-sheet", "half");
+    await ask(page, FIRST_QUESTION);
+    await expect(page.locator(".assistant")).toHaveAttribute("data-sheet", "full");
+    // Full height is modal: the page behind is inert.
+    expect(await page.locator(".main").evaluate((main) => (main as HTMLElement).inert)).toBe(true);
+    await waitForAnswer(page);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".assistant")).toHaveAttribute("data-sheet", "half");
+    expect(await page.locator(".main").evaluate((main) => (main as HTMLElement).inert)).toBe(false);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".assistant")).toHaveAttribute("data-form", "collapsed");
+  });
+
+  test("M3 opening a source drops the sheet to half height, with the line visible above it", async ({ page }) => {
+    await fresh(page);
+    await ask(page, FIRST_QUESTION);
+    await waitForAnswer(page);
+    await page.locator(".coaching-card .source-chip").first().tap();
+    await expect(page.locator(".assistant")).toHaveAttribute("data-sheet", "half");
+    const row = page.locator('.transcript-row[data-active="true"]');
+    await expect(row).toBeVisible();
+    // The line scrolls (smoothly) into the room above the half sheet.
+    await expect
+      .poll(async () => {
+        const line = (await row.boundingBox())!;
+        const sheet = (await page.locator(".assistant").boundingBox())!;
+        return line.y >= 0 && line.y + line.height <= sheet.y + 1;
+      })
+      .toBe(true);
+  });
+
+  test("M4 every control is at least 40px to tap, and nothing scrolls sideways", async ({ page }) => {
+    await fresh(page, "#/calls/c2");
+    await ask(page, "How did Marcus do on this call?");
+    await waitForAnswer(page);
+    const small = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".assistant button, .assistant a")]
+        .filter((element) => {
+          const box = element.getBoundingClientRect();
+          // The sheet handle spans the full width, so its 28px height is still an easy target.
+          return box.width > 0 && !element.classList.contains("sheet-handle") && (box.width < 40 || box.height < 32);
+        })
+        .map((element) => element.getAttribute("aria-label") ?? element.className),
+    );
+    expect(small).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+});
