@@ -135,7 +135,7 @@ The thread is deliberately not `role="log"`, which would read every chunk.
 | Asking again on an older turn | It is re-asked with the turn's original page and context. |
 | Follow-ups after a quote answer | They stay about the same quote. |
 | Minimized while it is thinking or writing | The answer keeps coming. The pill shows its progress instead of the page hint ("Reading the transcript…", pulsing dot); its steps are not read out. |
-| The answer finishes while minimized | The pill says "Answer ready · open to read" with an accent dot (or "Answer failed · open to try again"); it never pops open by itself. Announced once: "Answer ready for “…”. Open Aria AI to read it." Opened, the input offers that answer's follow-up. (The unread mark is not kept across a reload; the conversation is.) |
+| The answer finishes while minimized | The pill says "Answer ready" with an accent dot (or "Answer failed"); it never pops open by itself. Announced once: "Answer ready for “…”. Open Aria AI to read it." Opened, the input offers that answer's follow-up. (The unread mark is not kept across a reload; the conversation is.) |
 | Page changed while minimized and answering | Same as above: reopening on any page brings back that conversation, landed on the answer. |
 | Page changed while open and answering | The answer keeps streaming in the card. The question shows the call it was about; the input then offers the new page's question. |
 | Minimized, then reopened on another page | The pill promised help with this page, so it opens fresh here; the conversation is kept, one step away under "All conversations". On its own page it resumes. An answer still streaming always resumes. |

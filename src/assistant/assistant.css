@@ -782,6 +782,6 @@
 }
 .composer-mark-wrap[data-dot="failed"]::after { background: var(--destructive, #d92d20); }
 .assistant-composer[data-status="ready"] input::placeholder,
-.assistant-composer[data-status="failed"] input::placeholder { color: var(--foreground); font-weight: 500; }
+.assistant-composer[data-status="failed"] input::placeholder { color: var(--foreground); }
 .assistant-composer[data-status="answering"] input::placeholder { color: var(--accent-muted-foreground, var(--text-secondary)); }
 @media (prefers-reduced-motion: reduce) { .composer-pulse { animation: none; } }

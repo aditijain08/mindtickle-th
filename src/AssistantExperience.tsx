@@ -104,8 +104,8 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
           }
         : hasUnseen
           ? lastTurn.phase === "failed"
-            ? { kind: "failed" as const, text: "Answer failed · open to try again" }
-            : { kind: "ready" as const, text: "Answer ready · open to read" }
+            ? { kind: "failed" as const, text: "Answer failed" }
+            : { kind: "ready" as const, text: "Answer ready" }
           : undefined;
 
   // Tell the page when the assistant covers its lower part (a sheet, or the floating card), so it lands

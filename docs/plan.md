@@ -319,4 +319,4 @@ Steps:
 
 ## Feedback v9 (built)
 
-- Minimized while answering: the pill shows the live step; when the answer finishes it shows "Answer ready · open to read" with a dot (or failed), announced once. Reopening an unread or running answer always resumes that conversation, on any page; the fresh-start rule only applies once it has been read. Step announcements are muted while minimized.
+- Minimized while answering: the pill shows the live step; when the answer finishes it shows "Answer ready" with a dot (or failed), announced once. Reopening an unread or running answer always resumes that conversation, on any page; the fresh-start rule only applies once it has been read. Step announcements are muted while minimized.
