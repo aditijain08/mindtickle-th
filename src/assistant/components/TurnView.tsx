@@ -2,7 +2,6 @@ import { useId, useMemo, useState } from "react";
 import { Icons } from "../../icons";
 import { sourcesOf } from "../citations";
 import { isLive } from "../reducer";
-import { routeLabel } from "../routeLabel";
 import type { EvidenceSource, Feedback, Turn } from "../types";
 import type { Route } from "../../shell/router";
 import { AnswerFeedback } from "./AnswerFeedback";
@@ -28,7 +27,6 @@ type TurnViewProps = {
 /** One question and its answer, in reading order: text, structured result, sources, follow-ups. */
 export function TurnView({ turn, isLatest, onAsk, onOpenSource, onFeedback, inputSuggestion }: TurnViewProps) {
   const promptId = useId();
-  const askedOnPage = turn.askedOn.name !== "home";
   const moments = useMemo(() => sourcesOf(turn.artifact), [turn.artifact]);
   const openSource = (list: EvidenceSource[], index: number) => onOpenSource(turn.id, list, index);
   const [sourcesOpen, setSourcesOpen] = useState(false);
@@ -43,7 +41,6 @@ export function TurnView({ turn, isLatest, onAsk, onOpenSource, onFeedback, inpu
   return (
     <article className="turn" aria-labelledby={promptId} data-phase={turn.phase} data-latest={isLatest || undefined}>
       <div className="turn-question">
-        {askedOnPage ? <p className="turn-context">Asked on {routeLabel(turn.askedOn)}</p> : null}
         <p className="turn-prompt" id={promptId}>
           <span className="sr-only">You asked: </span>
           {turn.prompt}

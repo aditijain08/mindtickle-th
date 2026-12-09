@@ -144,7 +144,7 @@ type Artifact =
 type Turn = {
   id: string;
   prompt: string;
-  askedOn: Route;                // page Jordan was on, shown as the context chip
+  askedOn: Route;                // page Jordan was on: shapes page answers and suggestions
   phase: Phase;
   steps: Step[];
   text: string;                  // text deltas joined
@@ -183,7 +183,6 @@ type AssistantState = {
 AssistantExperience               picks Surface variant from form + viewport; mounts LiveRegion
 ├─ Composer                       the input; always mounted so the panel grows out of it
 │   ├─ VoiceButton                dictation (useDictation, Web Speech API)
-│   ├─ ContextChip                "Asking on: Brookfield · Ops walkthrough" (from route)
 │   └─ ZeroStatePrompts           the 3 demo prompts when the thread is empty
 ├─ Surface  variant=inline|panel|sheet
 │   ├─ PanelResizer               panel only: drag edge / arrow keys, width remembered
@@ -288,4 +287,4 @@ Steps:
 
 - Floating and side panel are the same experience. No page-question strip in either. Opening a source keeps the card floating if the line lands visibly above it; otherwise the conversation docks beside the page.
 - Clicking a suggestion in the input makes it editable (selected); send lights up on hover.
-- The floating card's × is now Minimize. "Pick up where you left off" removed (past conversations are under "All conversations").
+- The floating card's × is now Minimize. No "Asked on …" line above questions. "Pick up where you left off" removed (past conversations are under "All conversations").

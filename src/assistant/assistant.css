@@ -70,7 +70,6 @@
 
 .turn { display: flex; flex-direction: column; gap: 0.875rem; }
 .turn-question { display: flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; }
-.turn-context { margin: 0; font-size: 0.75rem; color: var(--text-secondary); }
 .turn-prompt {
   margin: 0; max-width: 85%;
   padding: 0.5rem 0.875rem;
