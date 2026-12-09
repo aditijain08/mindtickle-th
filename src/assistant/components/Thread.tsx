@@ -2,7 +2,6 @@ import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { Icons } from "../../icons";
 import { prefersReducedMotion, scrollBehavior } from "../usePrefersReducedMotion";
 import type { EvidenceSource, Feedback, Turn } from "../types";
-import type { Route } from "../../shell/router";
 import { whenLabel } from "../whenLabel";
 import { TurnView } from "./TurnView";
 
@@ -17,7 +16,7 @@ const startOfToday = () => {
 type ThreadProps = {
   turns: Turn[];
   isOpen: boolean;
-  onAsk: (prompt: string, askedOn?: Route) => void;
+  onAsk: (prompt: string, again?: Turn) => void;
   onOpenSource: (turnId: string, moments: EvidenceSource[], index: number) => void;
   onFeedback: (turnId: string, feedback: Feedback | null) => void;
   /** The suggestion waiting in the input, so the latest answer doesn't repeat it as a lone chip. */

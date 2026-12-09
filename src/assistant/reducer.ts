@@ -1,6 +1,6 @@
 import type { StreamEvent } from "../../mock/types";
 import type { Route } from "../shell/router";
-import type { ActiveSource, AssistantState, Conversation, EvidenceSource, Feedback, Form, Turn } from "./types";
+import type { ActiveSource, AskContext, AssistantState, Conversation, EvidenceSource, Feedback, Form, Turn } from "./types";
 
 /** Active conversations, including the current one. Past this, the oldest moves to Archived. */
 export const MAX_CONVERSATIONS = 6;
@@ -15,7 +15,7 @@ export const initialState: AssistantState = {
 };
 
 export type Action =
-  | { type: "ask"; conversationId: string; turnId: string; prompt: string; askedOn: Route; now: number; title?: string }
+  | { type: "ask"; conversationId: string; turnId: string; prompt: string; askedOn: Route; context?: AskContext | null; now: number; title?: string }
   | { type: "event"; turnId: string; event: StreamEvent; now: number }
   | { type: "stop"; turnId: string; now: number }
   | { type: "fail"; turnId: string; now: number }
@@ -95,6 +95,7 @@ export function reducer(state: AssistantState, action: Action): AssistantState {
         id: action.turnId,
         prompt: action.prompt,
         askedOn: action.askedOn,
+        ...(action.context !== undefined ? { context: action.context } : {}),
         phase: "thinking",
         steps: [],
         text: "",

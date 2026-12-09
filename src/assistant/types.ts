@@ -33,11 +33,22 @@ export type FeedbackReason = (typeof FEEDBACK_REASONS)[number];
 /** Jordan's rating of one answer. Sent to the backend and kept with the turn. */
 export type Feedback = { rating: "up" | "down"; reasons?: FeedbackReason[]; note?: string; at: number };
 
+/**
+ * What a question is about, shown above the input before asking and on the question after.
+ * `call`: the call page Jordan is on (removable, to ask about everything instead).
+ * `quote`: text Jordan selected on the page; `timestamp` is set when it came from a transcript line.
+ */
+export type AskContext =
+  | { kind: "call"; callId: string; label: string }
+  | { kind: "quote"; text: string; label: string; callId?: string; timestamp?: string; speaker?: string };
+
 export type Turn = {
   id: string;
   prompt: string;
   /** The page Jordan asked from. Shown as context; the mock ignores it. */
   askedOn: Route;
+  /** What the question was about (a call, or quoted text); null when Jordan removed the page's call. Absent on older turns. */
+  context?: AskContext | null;
   phase: Phase;
   steps: Step[];
   /** All text deltas joined in order. */

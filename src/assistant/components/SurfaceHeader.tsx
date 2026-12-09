@@ -25,7 +25,7 @@ export function SurfaceHeader({
   return (
     <header className="assistant-header">
       {view === "list" ? null : hasConversations ? (
-        <button className="icon-button assistant-back" type="button" aria-label="All conversations" title="All conversations" onClick={onShowList}>
+        <button className="icon-button assistant-back" type="button" aria-label="All conversations" data-tooltip="All conversations" onClick={onShowList}>
           <Icons.arrowLeft data-icon="inline-only" />
         </button>
       ) : (
@@ -36,7 +36,7 @@ export function SurfaceHeader({
         className="icon-button"
         type="button"
         aria-label="New conversation"
-        title="New conversation"
+        data-tooltip="New conversation"
         disabled={!canStartNew}
         onClick={onNewConversation}
       >
@@ -46,13 +46,13 @@ export function SurfaceHeader({
         className="icon-button form-toggle"
         type="button"
         aria-label={isPanel ? "Return to floating" : "Open beside the page"}
-        title={isPanel ? "Return to floating" : "Open beside the page"}
+        data-tooltip={isPanel ? "Return to floating" : "Open beside the page"}
         onClick={onToggleForm}
       >
         {isPanel ? <Icons.panelBottom data-icon="inline-only" /> : <Icons.panelRight data-icon="inline-only" />}
       </button>
       {isPanel ? null : (
-        <button className="icon-button" type="button" aria-label={`Minimize ${ASSISTANT_NAME}`} title="Minimize" onClick={onClose}>
+        <button className="icon-button" type="button" aria-label={`Minimize ${ASSISTANT_NAME}`} data-tooltip="Minimize" data-tooltip-key="Esc" onClick={onClose}>
           <Icons.minimize data-icon="inline-only" />
         </button>
       )}

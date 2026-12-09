@@ -1,9 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
+import { findCall } from "../mock/calls";
+import { QUOTE_PROMPTS, quotePrompts } from "../mock/pageAnswers";
 import { useAssistantActions, useAssistantState } from "./assistant/AssistantProvider";
 import { ASSISTANT_NAME } from "./assistant/brand";
 import { Composer } from "./assistant/components/Composer";
 import { ConversationList } from "./assistant/components/ConversationList";
+import { SelectionAsk } from "./assistant/components/SelectionAsk";
+import { Tooltips } from "./assistant/components/Tooltips";
 import { LiveRegion } from "./assistant/components/LiveRegion";
 import { isPagePrompt, pageHint, pageKey, startersFor } from "./assistant/pageSuggestions";
 import { clampPanelWidth, loadPanelWidth, maxPanelWidth, PanelResizer, savePanelWidth } from "./assistant/components/PanelResizer";
@@ -11,7 +15,7 @@ import { SurfaceHeader } from "./assistant/components/SurfaceHeader";
 import { Thread } from "./assistant/components/Thread";
 import { ZeroState } from "./assistant/components/ZeroState";
 import { currentConversation, isLive } from "./assistant/reducer";
-import type { EvidenceSource, Feedback, Form, SheetSize } from "./assistant/types";
+import type { AskContext, EvidenceSource, Feedback, Form, SheetSize } from "./assistant/types";
 import { NARROW_QUERY, prefersReducedMotion, scrollBehavior, useMediaQuery } from "./assistant/usePrefersReducedMotion";
 import "./assistant/assistant.css";
 import type { Route } from "./shell/router";
@@ -99,6 +103,19 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     if (moment && !(route.name === "call" && route.id === moment.callId)) actions.clearSource();
   }, [routeKey]); // keyed on the page only, on purpose
 
+  // What the next question is about. On a call page, that call (Jordan can remove it to ask about everything,
+  // until they leave the page). Text selected on the page replaces it until the question is asked.
+  const [quote, setQuote] = useState<Extract<AskContext, { kind: "quote" }> | null>(null);
+  const [callRemovedOn, setCallRemovedOn] = useState<string | null>(null);
+  const call = route.name === "call" ? findCall(route.id) : undefined;
+  const callContext: AskContext | null = call ? { kind: "call", callId: call.id, label: call.title } : null;
+  const callRemoved = callRemovedOn === routeKey;
+  const context: AskContext | null = quote ?? (callRemoved ? null : callContext);
+  useEffect(() => {
+    setQuote(null);
+    setCallRemovedOn(null);
+  }, [routeKey]);
+
   // Panel width: Jordan's choice is kept as chosen (and remembered); what is shown is that choice
   // within what the window and sidebar allow right now, so a narrow moment never loses it.
   const isPanelShown = isPanel && !isNarrow;
@@ -126,15 +143,45 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
 
   function collapse() {
     actions.setForm("collapsed");
+    setQuote(null); // a quote is only sent while it can be seen above the input
     setSheetSize("full");
     setView("thread");
     inputRef.current?.focus({ preventScroll: true });
     announce(`${ASSISTANT_NAME} minimized. Your conversation is kept.`);
   }
 
+  // Changing between floating and the side panel morphs the one into the other, so the eye can follow
+  // where the conversation went (the page itself doesn't animate). Without View Transitions, or with
+  // reduced motion, the CSS entrance below is used instead.
+  function changeForm(next: Form, then?: () => void) {
+    const start = (document as Document & { startViewTransition?: (update: () => void) => { finished: Promise<void> } })
+      .startViewTransition;
+    const root = document.documentElement;
+    if (!start || prefersReducedMotion()) {
+      delete root.dataset.assistantMorphed;
+      actions.setForm(next);
+      if (then) requestAnimationFrame(then);
+      return;
+    }
+    // Morphing: no CSS entrance during the morph (it would play inside it), nor after it (it would play twice).
+    root.dataset.assistantMorphing = "true";
+    root.dataset.assistantMorphed = next; // only for the form the morph produced
+    const transition = start.call(document, () => flushSync(() => actions.setForm(next)));
+    void transition.finished.finally(() => {
+      delete root.dataset.assistantMorphing;
+      then?.();
+    });
+  }
+
+  // The morph flag belongs to the form it produced; any other form change drops it.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (root.dataset.assistantMorphed && root.dataset.assistantMorphed !== form) delete root.dataset.assistantMorphed;
+  }, [form]);
+
   function toggleForm() {
     const next: Form = isPanel ? "inline" : "panel";
-    actions.setForm(next);
+    changeForm(next);
     announce(next === "panel" ? `${ASSISTANT_NAME} moved beside the page.` : `${ASSISTANT_NAME} is floating again.`);
   }
 
@@ -164,11 +211,18 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
   }
 
   function dockForLine(row: HTMLElement) {
-    actions.setForm("panel");
     announce(`${ASSISTANT_NAME} moved beside the page so the line stays visible.`);
-    // With the card gone, the line belongs in the middle again, not pinned to the top.
-    requestAnimationFrame(() => row.scrollIntoView({ block: "center", behavior: scrollBehavior(prefersReducedMotion()) }));
+    // One thing moves at a time: the card travels to the side first, then the line settles in the middle
+    // (with the card gone it no longer needs pinning to the top). A brief glow marks where it went.
+    setDockCue(true);
+    changeForm("panel", () => row.scrollIntoView({ block: "center", behavior: scrollBehavior(prefersReducedMotion()) }));
   }
+  const [dockCue, setDockCue] = useState(false);
+  useEffect(() => {
+    if (!dockCue) return;
+    const timer = window.setTimeout(() => setDockCue(false), 2200);
+    return () => window.clearTimeout(timer);
+  }, [dockCue]);
 
   // After a source opens with the card floating, once the call page shows that line: if the line will end
   // up behind the card (a short window, or a line too near the end to scroll up), dock beside the page.
@@ -183,9 +237,17 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     if (form === "inline" && row && isHiddenByCard(row, rootRef.current, "after-scroll")) dockForLine(row);
   }, [route, form]); // eslint-disable-line react-hooks/exhaustive-deps -- reads the ref and announces; runs when the page changes
 
-  function ask(prompt: string, askedOn: Route = route) {
+  // A follow-up about a quote ("Find similar moments…") stays about that quote.
+  function contextFor(prompt: string): AskContext | null {
+    const previous = lastTurn?.context;
+    if (!quote && previous?.kind === "quote" && QUOTE_PROMPT_SET.has(prompt)) return previous;
+    return context;
+  }
+
+  function ask(prompt: string, about: AskContext | null | undefined = contextFor(prompt), askedOn: Route = route) {
     setView("thread");
-    void actions.ask(prompt, askedOn);
+    setQuote(null);
+    void actions.ask(prompt, askedOn, about);
     // Focus rule: after asking, Jordan stays in the input to type a follow-up.
     inputRef.current?.focus({ preventScroll: true });
   }
@@ -295,7 +357,8 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     if (form !== "inline" || conversation) return;
     const leave = (event: Event) => {
       const target = event.target as Element;
-      if (!rootRef.current?.contains(target)) actions.setForm("collapsed");
+      if (rootRef.current?.contains(target) || target.closest?.(".selection-ask")) return;
+      actions.setForm("collapsed");
     };
     document.addEventListener("pointerdown", leave);
     document.addEventListener("focusin", leave);
@@ -323,14 +386,18 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
   // What to suggest next. Before the first question: questions about this page. After moving to another page
   // mid-conversation: questions about the new page (until Jordan asks from it). Otherwise: the answer's follow-ups.
   // A question about "this call" is new on each call; any other question, once asked, is asked.
+  // With the call chip removed, suggest questions about everything rather than "this call".
+  const suggestFor: Route = callRemoved && !quote ? { name: "calls" } : route;
   const asked = new Set(
     turns.filter((turn) => !isPagePrompt(turn.prompt) || pageKey(turn.askedOn) === routeKey).map((turn) => turn.prompt),
   );
   const movedPage = !!lastTurn && !isAnswering && pageKey(lastTurn.askedOn) !== routeKey;
   // Only offered through the input (there is no strip of page questions), so one is enough.
-  const pagePrompts = movedPage ? startersFor(route).prompts.filter((prompt) => !asked.has(prompt)).slice(0, 1) : [];
-  const suggestions = !conversation
-    ? startersFor(route).prompts
+  const pagePrompts = movedPage ? startersFor(suggestFor).prompts.filter((prompt) => !asked.has(prompt)).slice(0, 1) : [];
+  const suggestions = quote
+    ? quotePrompts(quote)
+    : !conversation
+    ? startersFor(suggestFor).prompts
     : pagePrompts.length > 0
       ? pagePrompts
       : lastTurn?.phase === "done"
@@ -348,6 +415,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
       data-open={isOpen}
       data-thread={conversation ? true : undefined}
       data-entered-from={enteredFrom ?? undefined}
+      data-dock-cue={dockCue && isPanel ? true : undefined}
       role={isModal ? "dialog" : undefined}
       aria-modal={isModal || undefined}
       aria-labelledby={isModal ? "assistant-title" : undefined}
@@ -428,13 +496,13 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
                 turns={turns}
                 isOpen={isOpen}
                 inputSuggestion={inputSuggestion}
-                onAsk={ask}
+                onAsk={(prompt, again) => (again ? ask(prompt, again.context, again.askedOn) : ask(prompt))}
                 onOpenSource={openSource}
                 onFeedback={giveFeedback}
               />
             </div>
           ) : shownView === "thread" ? (
-            <ZeroState route={route} onAsk={ask} />
+            <ZeroState route={suggestFor} onAsk={(prompt) => ask(prompt)} />
           ) : null}
         </div>
       </section>
@@ -446,6 +514,17 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
         hasConversation={!!conversation}
         hint={pageHint(route)}
         suggestion={inputSuggestion}
+        context={isOpen ? context : null}
+        contextOffer={callRemoved && !quote ? callContext : null}
+        onClearContext={() => {
+          if (quote) setQuote(null);
+          else setCallRemovedOn(routeKey);
+          announce(quote ? "Quote removed." : `Asking about all calls, not just ${call?.title ?? "this call"}.`);
+        }}
+        onAddContext={() => {
+          setCallRemovedOn(null);
+          announce(`Asking about ${call?.title ?? "this call"}.`);
+        }}
         onAnnounce={announce}
         onAsk={ask}
         onStop={() => {
@@ -462,6 +541,18 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
       />
 
       <LiveRegion turn={lastTurn} extra={announcement} />
+      <Tooltips />
+      <SelectionAsk
+        route={route}
+        onAsk={(prompt, selected) => ask(prompt, selected)}
+        onAttach={(selected) => {
+          setQuote(selected);
+          setView("thread");
+          if (!isOpen) actions.setForm("inline");
+          inputRef.current?.focus({ preventScroll: true });
+          announce(`Quoted “${selected.text}”. Ask ${ASSISTANT_NAME} about it.`);
+        }}
+      />
     </div>
   );
 }
@@ -484,6 +575,8 @@ function isHiddenByCard(row: HTMLElement, root: HTMLElement | null, when: "now" 
   const lineBottom = lineTop + rect.height - finalScroll;
   return lineBottom > cardTop - 8;
 }
+
+const QUOTE_PROMPT_SET = new Set<string>(Object.values(QUOTE_PROMPTS));
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"]';
 

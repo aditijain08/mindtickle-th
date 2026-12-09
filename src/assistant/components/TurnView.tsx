@@ -3,7 +3,6 @@ import { Icons } from "../../icons";
 import { sourcesOf } from "../citations";
 import { isLive } from "../reducer";
 import type { EvidenceSource, Feedback, Turn } from "../types";
-import type { Route } from "../../shell/router";
 import { AnswerFeedback } from "./AnswerFeedback";
 import { AnswerText } from "./AnswerText";
 import { ArtifactView } from "./ArtifactView";
@@ -15,8 +14,8 @@ type TurnViewProps = {
   turn: Turn;
   /** Only the latest answer offers follow-ups; older ones would compete with it. */
   isLatest: boolean;
-  /** `askedOn` re-asks from the page of the original question ("Ask again"); default is the current page. */
-  onAsk: (prompt: string, askedOn?: Route) => void;
+  /** `again` re-asks an earlier question as it was asked (its page and context); otherwise it is about what is in view now. */
+  onAsk: (prompt: string, again?: Turn) => void;
   /** A citation was opened: step through `moments` starting at `index`. */
   onOpenSource: (turnId: string, moments: EvidenceSource[], index: number) => void;
   onFeedback: (turnId: string, feedback: Feedback | null) => void;
@@ -41,6 +40,13 @@ export function TurnView({ turn, isLatest, onAsk, onOpenSource, onFeedback, inpu
   return (
     <article className="turn" aria-labelledby={promptId} data-phase={turn.phase} data-latest={isLatest || undefined}>
       <div className="turn-question">
+        {turn.context?.kind === "quote" ? (
+          <blockquote className="turn-quote">
+            <span className="sr-only">About the quote: </span>
+            <span className="turn-quote-text">“{turn.context.text}”</span>
+            <span className="turn-quote-meta">{turn.context.label}</span>
+          </blockquote>
+        ) : null}
         <p className="turn-prompt" id={promptId}>
           <span className="sr-only">You asked: </span>
           {turn.prompt}
@@ -53,7 +59,7 @@ export function TurnView({ turn, isLatest, onAsk, onOpenSource, onFeedback, inpu
         {turn.phase === "stopped" && turn.text ? <p className="turn-note">Stopped. The answer above is incomplete.</p> : null}
         {turn.phase === "failed" ? <p className="turn-note" data-tone="error">Something went wrong.</p> : null}
         {isLatest && (turn.phase === "stopped" || turn.phase === "failed") ? (
-          <button className="retry" type="button" onClick={() => onAsk(turn.prompt, turn.askedOn)}>
+          <button className="retry" type="button" onClick={() => onAsk(turn.prompt, turn)}>
             <Icons.retry data-icon="inline-start" aria-hidden="true" />
             Ask again
           </button>

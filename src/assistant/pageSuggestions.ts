@@ -11,8 +11,8 @@ export function startersFor(route: Route): { lead: string; prompts: string[] } {
       const call = findCall(route.id);
       if (!call) break;
       return {
-        lead: `Ask about this call, ${call.title}, or about Marcus's quarter.`,
-        prompts: [PAGE_PROMPTS.summary, PAGE_PROMPTS.ending, PROMPTS.overview],
+        lead: "Ask about this call, or about Marcus's quarter. Select any line on the page to ask about it.",
+        prompts: [PAGE_PROMPTS.review, PAGE_PROMPTS.summary, PAGE_PROMPTS.ending],
       };
     }
     case "calls":

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CALLS, findCall } from "./calls";
-import { namedPrompt, PAGE_PROMPTS, pageAnswer, streamScript } from "./pageAnswers";
+import { namedPrompt, PAGE_PROMPTS, pageAnswer, QUOTE_PROMPTS, quoteAnswer, quotePrompts, streamScript } from "./pageAnswers";
 import { PROMPTS } from "./streamAnswer";
 import type { StreamEvent } from "./types";
 
@@ -25,7 +25,7 @@ describe("pageAnswer", () => {
   });
 
   it.each(CALLS.map((call) => call.id))("answers summary and ending for %s with real transcript lines", async (id) => {
-    for (const prompt of [PAGE_PROMPTS.summary, PAGE_PROMPTS.ending, namedPrompt.summary(id), namedPrompt.ending(id)]) {
+    for (const prompt of [PAGE_PROMPTS.summary, PAGE_PROMPTS.ending, PAGE_PROMPTS.review, namedPrompt.summary(id), namedPrompt.ending(id)]) {
       const events = await collect(prompt, { name: "call", id });
       expect(events.at(-1)).toEqual({ type: "done" });
       const artifact = events.find((event) => event.type === "artifact");
@@ -53,5 +53,64 @@ describe("pageAnswer", () => {
       controller.abort();
     }
     expect(events).toHaveLength(1);
+  });
+});
+
+describe("quoteAnswer", () => {
+  const play = async (steps: NonNullable<ReturnType<typeof quoteAnswer>>) => {
+    const events: StreamEvent[] = [];
+    for await (const event of streamScript(steps, { speed: 0 })) events.push(event);
+    return events;
+  };
+
+  it("answers every suggested question about every transcript line, citing real lines", async () => {
+    for (const call of CALLS) {
+      for (const line of call.transcript) {
+        const quote = { text: line.text, callId: call.id, timestamp: line.t };
+        for (const prompt of [...Object.values(QUOTE_PROMPTS), "Was this a good question?", "What does this mean"]) {
+          const steps = quoteAnswer(prompt, quote);
+          expect(steps, `${call.id} ${line.t} ${prompt}`).not.toBeNull();
+          const events = await play(steps!);
+          expect(events.at(-1)).toEqual({ type: "done" });
+          expect(events.some((event) => event.type === "text" && event.delta.length > 0)).toBe(true);
+          for (const event of events) {
+            if (event.type !== "artifact" || event.kind !== "call-moments") continue;
+            for (const moment of event.data.moments) {
+              const cited = findCall(moment.callId)?.transcript.find((candidate) => candidate.t === moment.timestamp);
+              expect(cited?.text).toBe(moment.quote);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it("similar moments come from other calls", async () => {
+    const events = await play(quoteAnswer(QUOTE_PROMPTS.similar, { text: "", callId: "c2", timestamp: "06:15" })!);
+    const artifact = events.find((event) => event.type === "artifact");
+    if (artifact?.type === "artifact" && artifact.kind === "call-moments") {
+      expect(artifact.data.moments.every((moment) => moment.callId !== "c2")).toBe(true);
+    }
+  });
+
+  it("leaves text from outside a transcript to the usual answers", () => {
+    expect(quoteAnswer(QUOTE_PROMPTS.explain, { text: "Team overview" })).toBeNull();
+    expect(quoteAnswer(QUOTE_PROMPTS.explain, { text: "x", callId: "c2", timestamp: "99:99" })).toBeNull();
+  });
+
+  it("suggests questions about the line, or about a call the text names", () => {
+    expect(quotePrompts({ text: "x", callId: "c2", timestamp: "06:15" })).toEqual(Object.values(QUOTE_PROMPTS));
+    expect(quotePrompts({ text: "Harborview Port Authority · Discovery" })).toEqual([namedPrompt.summary("c2"), namedPrompt.ending("c2")]);
+    expect(quotePrompts({ text: "Good to see you" })).toEqual([]);
+  });
+});
+
+describe("judging Marcus's own line", () => {
+  it("counts a question with 'what' mid-sentence as open", async () => {
+    const steps = quoteAnswer("Was this a good question?", { text: "", callId: "c2", timestamp: "17:40" })!;
+    const events: StreamEvent[] = [];
+    for await (const event of streamScript(steps, { speed: 0 })) events.push(event);
+    const text = events.map((event) => (event.type === "text" ? event.delta : "")).join("");
+    expect(text).toMatch(/^Yes\. It's an open question/);
   });
 });

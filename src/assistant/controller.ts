@@ -4,7 +4,7 @@ import { ask as defaultAsk, sendFeedback, type AskOptions } from "./client";
 import { liveTurn } from "./reducer";
 import { conversationTitle } from "./routeLabel";
 import type { AssistantStore } from "./store";
-import type { EvidenceSource, Feedback, Form } from "./types";
+import type { AskContext, EvidenceSource, Feedback, Form } from "./types";
 
 type AskFn = (prompt: string, options: AskOptions) => AsyncIterable<StreamEvent>;
 
@@ -25,7 +25,7 @@ export function createAssistantController(store: AssistantStore, askFn: AskFn = 
     running = null;
   }
 
-  async function ask(prompt: string, askedOn: Route): Promise<void> {
+  async function ask(prompt: string, askedOn: Route, context?: AskContext | null): Promise<void> {
     const text = prompt.trim();
     if (!text) return;
     abortRunning();
@@ -33,10 +33,10 @@ export function createAssistantController(store: AssistantStore, askFn: AskFn = 
     running = controller;
 
     const turnId = id();
-    store.dispatch({ type: "ask", conversationId: id(), turnId, prompt: text, askedOn, now: now(), title: conversationTitle(text, askedOn) });
+    store.dispatch({ type: "ask", conversationId: id(), turnId, prompt: text, askedOn, context, now: now(), title: conversationTitle(text, askedOn) });
 
     try {
-      for await (const event of askFn(text, { signal: controller.signal, askedOn })) {
+      for await (const event of askFn(text, { signal: controller.signal, askedOn, context })) {
         if (controller.signal.aborted) break;
         store.dispatch({ type: "event", turnId, event, now: now() });
       }

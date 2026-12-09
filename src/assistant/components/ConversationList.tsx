@@ -87,7 +87,7 @@ export function ConversationList({ conversations, currentId, onOpen, onArchive, 
                     className="icon-button"
                     type="button"
                     aria-label={`Archive “${conversation.title}”`}
-                    title="Archive"
+                    data-tooltip="Archive"
                     onClick={() => leaveSection(conversation.id, section, index, () => onArchive(conversation.id))}
                   >
                     <Icons.archive data-icon="inline-only" />
@@ -97,7 +97,7 @@ export function ConversationList({ conversations, currentId, onOpen, onArchive, 
                     className="icon-button"
                     type="button"
                     aria-label={`Restore “${conversation.title}” to active`}
-                    title="Restore"
+                    data-tooltip="Restore"
                     onClick={() => leaveSection(conversation.id, section, index, () => onRestore(conversation.id))}
                   >
                     <Icons.unarchive data-icon="inline-only" />
@@ -107,7 +107,7 @@ export function ConversationList({ conversations, currentId, onOpen, onArchive, 
                   className="icon-button"
                   type="button"
                   aria-label={`Delete “${conversation.title}”`}
-                  title="Delete"
+                  data-tooltip="Delete"
                   onClick={() => leaveSection(conversation.id, section, index, () => onDelete(conversation.id))}
                 >
                   <Icons.trash data-icon="inline-only" />

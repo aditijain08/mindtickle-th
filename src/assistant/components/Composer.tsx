@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useRef, useState, type FormEvent } from "react";
 import { useDictation, type DictationEvent } from "../useDictation";
 import { Icons } from "../../icons";
 import { ASSISTANT_NAME } from "../brand";
+import type { AskContext } from "../types";
 
 type ComposerProps = {
   isOpen: boolean;
@@ -10,8 +11,14 @@ type ComposerProps = {
   hasConversation: boolean;
   /** The collapsed hint for this page, e.g. "Ask Aria AI about this call". */
   hint: string;
-  /** A suggested question waiting in the empty input: Enter or send asks it; a click (or →) types it in to edit. */
+  /** A suggested question waiting in the empty input: Enter or send asks it; Tab, → or a click types it in to edit. */
   suggestion?: string;
+  /** What the next question is about, shown as a chip above the input (open only). */
+  context: AskContext | null;
+  /** The page's call, after its chip was removed: offered back as "+ This call". */
+  contextOffer: AskContext | null;
+  onClearContext: () => void;
+  onAddContext: () => void;
   onAsk: (prompt: string) => void;
   onStop: () => void;
   /** Open the assistant without asking (a click on the input, or Enter while it is empty). */
@@ -27,7 +34,7 @@ const UNSUPPORTED = "Voice input isn't available in this browser. Type your ques
  * on focus); open, it stays where it was and the conversation card grows above it.
  */
 export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Composer(
-  { isOpen, isLive, hasConversation, hint, suggestion, onAsk, onStop, onOpen, onAnnounce },
+  { isOpen, isLive, hasConversation, hint, suggestion, context, contextOffer, onClearContext, onAddContext, onAsk, onStop, onOpen, onAnnounce },
   inputRef,
 ) {
   const [draft, setDraft] = useState("");
@@ -111,7 +118,15 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
     setDraft("");
   }
 
-  const describedBy = offered ? "assistant-prompt-hint" : hasConversation && !isOpen ? "assistant-prompt-hint" : undefined;
+  const showContext = isOpen && !!(context || contextOffer);
+  const describedBy = offered || (isOpen && context) || (hasConversation && !isOpen) ? "assistant-prompt-hint" : undefined;
+  const hintText = [
+    isOpen && context ? `About ${contextName(context)}.` : "",
+    offered ? `Suggested: ${offered}. Press Enter to ask it, or Tab to edit it first.` : "",
+    !isOpen && hasConversation ? "Press Enter to show the conversation." : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <form
@@ -119,6 +134,7 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
       data-listening={dictation.isListening || undefined}
       data-has-draft={!isEmpty || undefined}
       data-offered={offered ? true : undefined}
+      data-context={showContext || undefined}
       onSubmit={submit}
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
@@ -133,6 +149,43 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
         }
       }}
     >
+      {showContext ? (
+        <div className="composer-context">
+          {context ? (
+            <span className="context-chip" data-kind={context.kind}>
+              {context.kind === "call" ? <Icons.phone aria-hidden="true" /> : <Icons.transcript aria-hidden="true" />}
+              <span className="context-chip-label">{context.kind === "quote" ? `“${context.text}”` : context.label}</span>
+              {context.kind === "quote" ? <span className="context-chip-meta">{context.label}</span> : null}
+              <button
+                className="context-chip-remove"
+                type="button"
+                aria-label={`Remove ${contextName(context)} from the question`}
+                data-tooltip={context.kind === "call" ? "Ask about all calls instead" : "Remove quote"}
+                onClick={() => {
+                  onClearContext();
+                  document.getElementById("assistant-prompt")?.focus({ preventScroll: true });
+                }}
+              >
+                <Icons.close aria-hidden="true" />
+              </button>
+            </span>
+          ) : contextOffer ? (
+            <button
+              className="context-chip"
+              data-empty
+              type="button"
+              data-tooltip={`Ask about ${contextOffer.label}`}
+              onClick={() => {
+                onAddContext();
+                document.getElementById("assistant-prompt")?.focus({ preventScroll: true });
+              }}
+            >
+              <Icons.plus aria-hidden="true" />
+              This call
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <Icons.sparkles className="composer-mark" aria-hidden="true" />
       <label className="sr-only" htmlFor="assistant-prompt">
         Ask {ASSISTANT_NAME}
@@ -164,8 +217,9 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
           requestAnimationFrame(() => input.select());
         }}
         onKeyDown={(event) => {
-          // → on the empty input types the suggestion in, to edit before asking (Tab still moves on).
-          if (event.key === "ArrowRight" && offered) {
+          // Tab (or →) on the empty input types the suggestion in, to edit before asking. Once there is text,
+          // Tab moves on as usual, so it is only held back while a suggestion is waiting.
+          if ((event.key === "Tab" && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey && offered) || (event.key === "ArrowRight" && offered)) {
             event.preventDefault();
             setDraft(offered);
             return;
@@ -180,13 +234,13 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
       />
       {describedBy ? (
         <span id="assistant-prompt-hint" className="sr-only">
-          {offered ? `Suggested: ${offered}. Press Enter to ask it, or Right Arrow to edit it first.` : "Press Enter to show the conversation."}
+          {hintText}
         </span>
       ) : null}
       {voiceNote ? (
         <div className="voice-note" role="note">
           <p>{voiceNote}</p>
-          <button className="icon-button" type="button" aria-label="Dismiss" title="Dismiss" onClick={dismissVoiceNote}>
+          <button className="icon-button" type="button" aria-label="Dismiss" data-tooltip="Dismiss" onClick={dismissVoiceNote}>
             <Icons.close data-icon="inline-only" />
           </button>
         </div>
@@ -195,7 +249,7 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
         className="icon-button voice-button"
         type="button"
         aria-label="Dictate a question"
-        title={voiceUnavailable ? "Voice input isn't available here" : dictation.isListening ? "Stop dictating" : "Dictate a question"}
+        data-tooltip={voiceUnavailable ? "Voice input isn't available here" : dictation.isListening ? "Stop dictating" : "Dictate a question"}
         aria-pressed={dictation.isListening}
         aria-disabled={!!voiceUnavailable || undefined}
         onClick={toggleDictation}
@@ -203,7 +257,7 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
         {dictation.isListening ? <Icons.listening data-icon="inline-only" /> : <Icons.mic data-icon="inline-only" />}
       </button>
       {isLive && isEmpty ? (
-        <button className="icon-button primary" type="button" aria-label="Stop answer" onClick={onStop}>
+        <button className="icon-button primary" type="button" aria-label="Stop answer" data-tooltip="Stop answer" data-tooltip-key="Esc" onClick={onStop}>
           <Icons.stop data-icon="inline-only" className="stop-icon" />
         </button>
       ) : (
@@ -211,6 +265,8 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
           className="icon-button primary"
           type="submit"
           aria-label={offered ? `Ask: ${offered}` : `Ask ${ASSISTANT_NAME}`}
+          data-tooltip={isEmpty && !offered ? undefined : "Ask"}
+          data-tooltip-key="Enter"
           disabled={isEmpty && !offered}
         >
           <Icons.arrowUp data-icon="inline-only" />
@@ -219,3 +275,8 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
     </form>
   );
 });
+
+/** How a context is read out: "Harborview Port Authority · Discovery", or "the quote “…”". */
+function contextName(context: AskContext): string {
+  return context.kind === "call" ? context.label : `the quote “${context.text}”`;
+}

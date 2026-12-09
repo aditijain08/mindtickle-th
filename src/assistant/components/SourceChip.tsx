@@ -36,7 +36,7 @@ export function SourceChip({ turnId, source, onOpen }: SourceChipProps) {
       href={href({ name: "call", id: source.callId, t: source.timestamp })}
       aria-label={`Open ${label}`}
       aria-current={isCurrent ? "location" : undefined}
-      title={label}
+      data-tooltip={label}
       onClick={(event) => {
         if (isPlainClick(event)) onOpen();
       }}

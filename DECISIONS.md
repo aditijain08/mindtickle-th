@@ -8,7 +8,7 @@ Area 4 is required. I went deep on **area 2, the wait**, and **area 3, checking 
 
 ## Form
 
-The assistant is called **Aria AI**, set in one place (`brand.ts`) so each customer can name it. Collapsed, it is a slim pill whose hint follows the page ("Ask Aria AI about this call"). It grows into a floating card, and moves into a **resizable side panel** when an answer points into the product: opening a source highlights that line on the call, beside the same conversation. The panel has no separate view and no close button; it docks back to floating or is resized. The next question waits in the input, ready to send; chips appear only when there is a choice. On phones it becomes a **bottom sheet**. At half height, the cited line stays visible above it.
+The assistant is called **Aria AI**, set in one place (`brand.ts`) so each customer can name it. Collapsed, it is a slim pill whose hint follows the page ("Ask Aria AI about this call"). It grows into a floating card, and moves into a **resizable side panel** when an answer points into the product: opening a source highlights that line on the call, beside the same conversation. The panel has no separate view and no close button; it docks back to floating or is resized. The next question waits in the input: Enter sends it, Tab makes it editable. A chip above the input shows what the question is about (this call, or a selected quote); remove it to ask about everything. Selecting text anywhere on the page offers "Ask Aria AI" and questions about that line. On phones it becomes a **bottom sheet**. At half height, the cited line stays visible above it.
 
 ## A decision I'm proud of
 

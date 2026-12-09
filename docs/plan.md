@@ -294,3 +294,12 @@ Steps:
 - The assistant is named **Aria AI**. The name is one setting (`src/assistant/brand.ts`, `ASSISTANT_NAME`), so a customer can rename it. The header, input hints, labels and screen-reader announcements all use it.
 - Voice: answer first, cite the line, say when unsure, end with one next step.
 - Hints are short so the pill never truncates: "Ask Aria AI about this call", "… about your team".
+
+## Feedback v6 (built)
+
+- **Tab** accepts the suggested question into the input to edit it (→ still works). Tab is held back only while a suggestion is waiting in an empty input; otherwise it moves focus as usual.
+- **Floating → side panel** now morphs: the card travels into the panel (View Transitions), the page doesn't animate, and the line re-centres only after the card has landed. A brief accent glow on the panel's edge marks where it went. Without View Transitions or with reduced motion, the old entrance plays instead.
+- **Ask about a selection**, on any page: a small menu under the selection offers "Ask Aria AI" (the quote goes above the input; Alt+A from the keyboard) and, for a transcript line, "Explain this moment", "How did Marcus handle this?" and "Find similar moments in other calls". The quote is shown above the question in the thread.
+- **Context above the input** (Linear-style): on a call page a chip names the call; × asks about everything instead, "+ This call" brings it back. It resets when the page changes. Alternatives considered: naming the call in the header under the title; an @-mention to pick any call; leading the answer with the call's name.
+- **Tooltips** on every assistant icon: after a short hover, or straight away on keyboard focus; Esc closes the tooltip only. Shortcut keys are shown (Enter, Esc, Alt A).
+- Call page starter: "How did Marcus do on this call?", answered from that call.

@@ -626,3 +626,108 @@
   /* Listening is shown by the filled button, the ring and the placeholder, not by movement. */
   .voice-button[aria-pressed="true"] svg, .voice-note { animation: none; }
 }
+
+/* ---------- Context: what the next question is about (above the input, like Linear) ---------- */
+.assistant-composer[data-context] {
+  flex-wrap: wrap; height: auto; min-height: 3.25rem; row-gap: 0;
+  padding-top: 0.5rem; border-radius: 1.25rem;
+}
+.assistant[data-form="panel"] .assistant-composer[data-context],
+.assistant[data-form="sheet"] .assistant-composer[data-context] { height: auto; min-height: 3rem; }
+.assistant-composer[data-context] input { height: 2.75rem; }
+.composer-context { flex: 0 0 100%; display: flex; min-width: 0; }
+.context-chip {
+  display: inline-flex; align-items: center; gap: 0.3125rem; min-width: 0; max-width: 100%;
+  height: 1.625rem; padding: 0 0.125rem 0 0.5rem;
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--secondary); color: var(--foreground);
+  font-size: 0.8125rem; line-height: 1;
+}
+.context-chip > svg { flex: none; width: 13px; height: 13px; color: var(--text-secondary); }
+.context-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.context-chip-meta { flex: none; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.context-chip-remove {
+  flex: none; display: grid; place-items: center; width: 1.375rem; height: 1.375rem;
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary);
+}
+.context-chip-remove:hover { background: var(--muted); color: var(--foreground); }
+.context-chip-remove svg { width: 12px; height: 12px; }
+.context-chip[data-empty] {
+  padding: 0 0.5rem; border-style: dashed; background: transparent; color: var(--text-secondary);
+}
+.context-chip[data-empty]:hover { color: var(--foreground); background: var(--muted); }
+.context-chip[data-kind="quote"] .context-chip-label { font-style: italic; }
+
+/* ---------- Tooltips ---------- */
+.assistant-tooltip {
+  position: fixed; z-index: 1000; pointer-events: none;
+  display: inline-flex; align-items: center; gap: 0.375rem;
+  max-width: 16rem; padding: 0.3125rem 0.5rem;
+  border-radius: var(--radius-md); background: var(--foreground); color: var(--background);
+  font-size: 0.75rem; line-height: 1.3; font-weight: 500;
+  box-shadow: var(--shadow-md);
+  animation: assistant-tooltip-in 120ms var(--ease-out);
+}
+.assistant-tooltip kbd {
+  padding: 0 0.25rem; border-radius: 0.25rem;
+  background: color-mix(in oklch, var(--background) 18%, transparent);
+  font: inherit; font-size: 0.6875rem; font-weight: 500; opacity: 0.85;
+}
+@keyframes assistant-tooltip-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .assistant-tooltip { animation: none; } }
+
+/* ---------- Ask about a selection ---------- */
+.selection-ask {
+  position: fixed; z-index: calc(var(--z-trigger) + 1);
+  display: grid; width: max-content; max-width: min(20rem, calc(100vw - 1rem));
+  padding: 0.25rem; border-radius: var(--radius-lg);
+  background: var(--background); box-shadow: 0 0 0 1px var(--border), var(--shadow-lg);
+  font-size: 0.8125rem;
+  animation: assistant-dialog-in var(--duration-base) var(--ease-out);
+}
+.selection-ask button {
+  display: flex; align-items: center; gap: 0.5rem; width: 100%;
+  padding: 0.375rem 0.625rem; border: 0; border-radius: var(--radius-md);
+  background: transparent; color: var(--foreground); text-align: left;
+}
+.selection-ask button:hover, .selection-ask button:focus-visible { background: var(--muted); }
+.selection-ask-main { font-weight: 500; }
+.selection-ask-main svg { width: 14px; height: 14px; color: var(--accent); }
+.selection-ask-prompts { list-style: none; margin: 0.25rem 0 0; padding: 0.25rem 0 0; border-top: 1px solid var(--border); }
+.selection-ask-prompts button { color: var(--text-secondary); padding-left: 2rem; }
+.selection-ask-prompts button:hover { color: var(--foreground); }
+@media (prefers-reduced-motion: reduce) { .selection-ask { animation: none; } }
+
+/* ---------- Floating ⇄ side panel: the card morphs into the panel (View Transitions) ---------- */
+.assistant { view-transition-name: assistant; }
+::view-transition-group(assistant) { animation-duration: 440ms; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+::view-transition-old(assistant),
+::view-transition-new(assistant) { height: 100%; object-fit: cover; object-position: top left; }
+::view-transition-old(assistant) { animation-duration: 180ms; }
+::view-transition-new(assistant) { animation-duration: 300ms; animation-delay: 80ms; animation-fill-mode: both; }
+/* The page doesn't crossfade; only the assistant travels. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+/* While morphing, the CSS entrances would play twice. */
+:root[data-assistant-morphing] .assistant { animation: none !important; }
+:root[data-assistant-morphed="panel"] .assistant[data-form="panel"][data-entered-from],
+:root[data-assistant-morphed="inline"] .assistant[data-form="inline"][data-entered-from] { animation: none; }
+:root[data-assistant-morphed="panel"] .assistant[data-form="panel"][data-dock-cue][data-entered-from] { animation: assistant-dock-cue 1.4s var(--ease-out) 1; }
+/* After docking for a cited line: a brief glow on the panel's edge says "it's over here now". */
+.assistant[data-form="panel"][data-dock-cue] { animation: assistant-dock-cue 1.4s var(--ease-out) 1; }
+.assistant[data-form="panel"][data-dock-cue][data-entered-from] { animation: assistant-dock-side var(--duration-panel) var(--ease-out), assistant-dock-cue 1.4s var(--ease-out) 1; }
+@keyframes assistant-dock-cue {
+  0%, 30% { box-shadow: inset 3px 0 0 var(--accent), -12px 0 32px -12px color-mix(in oklch, var(--accent) 45%, transparent); }
+  100% { box-shadow: inset 0 0 0 transparent, 0 0 0 transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .assistant[data-form="panel"][data-dock-cue], .assistant[data-form="panel"][data-dock-cue][data-entered-from] { animation: assistant-fade 120ms linear; box-shadow: inset 3px 0 0 var(--accent); }
+}
+
+/* The quote a question was about, above the question (like a reply to a message). */
+.turn-quote {
+  display: flex; flex-direction: column; gap: 0.125rem; max-width: 85%; margin: 0;
+  padding: 0.125rem 0 0.125rem 0.625rem; border-left: 2px solid var(--border);
+  font-size: 0.8125rem; color: var(--text-secondary);
+}
+.turn-quote-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-style: italic; }
+.turn-quote-meta { font-size: 0.75rem; font-variant-numeric: tabular-nums; }

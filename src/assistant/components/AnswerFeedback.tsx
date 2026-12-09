@@ -49,7 +49,7 @@ export function AnswerFeedback({ feedback, onChange, children }: AnswerFeedbackP
           className="icon-button feedback-button"
           type="button"
           aria-label="Good answer"
-          title="Good answer"
+          data-tooltip="Good answer"
           aria-pressed={rating === "up"}
           onClick={() => rate("up")}
         >
@@ -60,7 +60,7 @@ export function AnswerFeedback({ feedback, onChange, children }: AnswerFeedbackP
           className="icon-button feedback-button"
           type="button"
           aria-label="Bad answer"
-          title={rating === "down" ? "Bad answer (add details)" : "Bad answer"}
+          data-tooltip={rating === "down" ? "Bad answer (add details)" : "Bad answer"}
           aria-pressed={rating === "down"}
           aria-haspopup="dialog"
           onClick={() => rate("down")}

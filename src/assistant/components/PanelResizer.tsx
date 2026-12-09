@@ -122,7 +122,7 @@ export function PanelResizer({ width, max, onResize, onCommit }: PanelResizerPro
       aria-valuemax={max}
       aria-valuenow={width}
       aria-valuetext={`${width} pixels wide`}
-      title="Drag to resize · double-click to reset"
+      data-tooltip="Drag to resize · double-click to reset"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
