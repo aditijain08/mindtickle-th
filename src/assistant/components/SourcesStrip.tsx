@@ -22,10 +22,7 @@ export function SourcesToggle({ artifact, moments, isOpen, listId, onToggle }: S
   if (calls.length === 0) return null;
   return (
     <button className="sources-toggle" type="button" aria-expanded={isOpen} aria-controls={isOpen ? listId : undefined} onClick={onToggle}>
-      <span className="sources-count">Sources</span>
-      <span className="sources-meta">
-        {moments.length} {moments.length === 1 ? "line" : "lines"} from {calls.length} {calls.length === 1 ? "call" : "calls"}
-      </span>
+      Sources · {moments.length} {moments.length === 1 ? "line" : "lines"} from {calls.length} {calls.length === 1 ? "call" : "calls"}
       <Icons.chevronDown data-icon="inline-end" className="sources-chevron" aria-hidden="true" />
     </button>
   );

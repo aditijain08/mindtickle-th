@@ -310,14 +310,14 @@
 .turn-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; font-size: 0.8125rem; }
 .turn-footer > .feedback-buttons { margin-left: auto; }
 .turn-footer > .sources-list { flex-basis: 100%; }
+/* Same size and tone as the "Thought for …" toggle above the answer, so the answer is framed by two quiet lines. */
 .sources-toggle {
-  display: inline-flex; align-items: center; gap: 0.375rem; min-width: 0;
-  margin-left: -0.375rem; padding: 0.25rem 0.375rem; border: 0; border-radius: var(--radius-md); background: transparent;
+  display: inline-flex; align-items: center; gap: 0.25rem; min-width: 0;
+  margin-left: -0.375rem; padding: 0.25rem 0.375rem; border: 0; border-radius: var(--radius-md);
+  background: transparent; color: var(--text-secondary); font-size: 0.8125rem;
 }
-.sources-toggle:hover { background: var(--muted); }
-.sources-count { font-weight: 500; }
-.sources-meta { color: var(--text-secondary); }
-.sources-chevron { width: 14px; height: 14px; color: var(--text-secondary); transition: transform var(--duration-base) var(--ease-out); }
+.sources-toggle:hover { background: var(--muted); color: var(--foreground); }
+.sources-chevron { width: 14px; height: 14px; transition: transform var(--duration-base) var(--ease-out); }
 .sources-toggle[aria-expanded="true"] .sources-chevron { transform: rotate(180deg); }
 .sources-list { list-style: none; margin: 0; padding: 0 0 0 0.75rem; border-left: 1px solid var(--border); display: grid; gap: 0.125rem; }
 .sources-list a { display: flex; justify-content: space-between; gap: 1rem; padding: 0.25rem 0.375rem; margin-left: -0.375rem; border-radius: var(--radius-sm); }
@@ -528,9 +528,10 @@
 @media (prefers-reduced-motion: reduce) { .thread-more { animation: none; } }
 
 /* ---------- Answer feedback ---------- */
-.feedback-buttons { display: flex; align-items: center; gap: 0.125rem; margin-left: -0.375rem; }
-.feedback-button { width: 2rem; height: 2rem; color: var(--text-secondary); }
-.feedback-button svg { width: 15px; height: 15px; }
+.feedback-buttons { display: flex; align-items: center; gap: 0.125rem; margin-right: -0.375rem; }
+/* Sized like the thinking and sources toggles: same height, 14px icons. */
+.icon-button.feedback-button { width: 1.75rem; height: 1.75rem; border-radius: var(--radius-md); color: var(--text-secondary); }
+.icon-button.feedback-button svg { width: 14px; height: 14px; }
 .feedback-button:hover { color: var(--foreground); background: var(--muted); }
 .feedback-button[aria-pressed="true"] { color: var(--accent); background: var(--accent-muted); }
 .feedback-button[aria-pressed="true"] svg { fill: color-mix(in oklch, var(--accent) 22%, transparent); }
