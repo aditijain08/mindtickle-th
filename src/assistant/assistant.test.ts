@@ -177,6 +177,45 @@ describe("controller", () => {
     expect(store.getState().conversations[0].archivedAt).toBeDefined();
   });
 
+  function gated() {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    async function* slow(_prompt: string, { signal }: { signal: AbortSignal }) {
+      yield { type: "status" as const, label: "Reading" };
+      await Promise.race([gate, new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }))]);
+      if (signal.aborted) return;
+      yield { type: "text" as const, delta: "Answer" };
+      yield { type: "done" as const };
+    }
+    return { slow, release: () => release() };
+  }
+
+  it("an answer keeps coming after switching to another conversation", async () => {
+    const store = createAssistantStore(null);
+    const { slow, release } = gated();
+    const controller = createAssistantController(store, slow);
+    const first = controller.ask("First", home);
+    const firstId = store.getState().currentId!;
+    controller.newConversation();
+    const second = controller.ask("Second", home);
+    release();
+    await Promise.all([first, second]);
+    const phases = store.getState().conversations.map((c) => [c.id === firstId ? "first" : "second", c.turns[0].phase]);
+    expect(phases).toEqual(expect.arrayContaining([["first", "done"], ["second", "done"]]));
+  });
+
+  it("archiving a conversation stops its answer, even in the background", async () => {
+    const store = createAssistantStore(null);
+    const { slow } = gated();
+    const controller = createAssistantController(store, slow);
+    const first = controller.ask("First", home);
+    const firstId = store.getState().currentId!;
+    controller.newConversation();
+    controller.archiveConversation(firstId);
+    await first;
+    expect(store.getState().conversations.find((c) => c.id === firstId)?.turns[0].phase).toBe("stopped");
+  });
+
   it("stop mid-answer keeps the partial answer and marks it stopped", async () => {
     const store = createAssistantStore(null);
     async function* partial(_prompt: string, { signal }: { signal: AbortSignal }) {
@@ -273,9 +312,20 @@ describe("archive and delete", () => {
     for (let i = 0; i < 8; i++) {
       state = reducer(state, { type: "newConversation", now: 2 + i });
       state = reducer(state, { type: "ask", conversationId: `n${i}`, turnId: `t${i}`, prompt: `Q${i}`, askedOn: home, now: 2 + i });
+      state = reducer(state, { type: "event", turnId: `t${i}`, event: { type: "done" }, now: 2 + i });
     }
     expect(state.conversations.filter((c) => c.archivedAt === undefined)).toHaveLength(6);
     expect(state.conversations.filter((c) => c.archivedAt !== undefined).map((c) => c.id).sort()).toEqual(["n0", "n1", "old"]);
+  });
+
+  it("never archives a conversation whose answer is still coming", () => {
+    let state = reducer(initialState, { type: "ask", conversationId: "busy", turnId: "b1", prompt: "Busy", askedOn: home, now: 0 });
+    for (let i = 0; i < 7; i++) {
+      state = reducer(state, { type: "newConversation", now: 1 + i });
+      state = reducer(state, { type: "ask", conversationId: `n${i}`, turnId: `t${i}`, prompt: `Q${i}`, askedOn: home, now: 1 + i });
+      state = reducer(state, { type: "event", turnId: `t${i}`, event: { type: "done" }, now: 1 + i });
+    }
+    expect(state.conversations.find((c) => c.id === "busy")?.archivedAt).toBeUndefined();
   });
 
   it("restoring puts the conversation at the top of Active", () => {

@@ -48,11 +48,8 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [announcement, setAnnouncement] = useState<{ message: string; key: number }>();
   const enteredFrom = useEnteredFrom(form);
-  // What the surface shows: the conversation (or zero state), or the list of all conversations.
-  // Local: it resets when the assistant closes.
-  const [view, setView] = useState<"thread" | "list">("thread");
-  // With nothing to list, the list is never shown (deleting the last conversation lands on the start screen).
-  const shownView = view === "list" && conversations.length === 0 ? "thread" : view;
+  // The conversation history: a dropdown from the header's history button, over the conversation.
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const isOpen = form !== "collapsed";
   const isPanel = form === "panel";
@@ -68,31 +65,67 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
 
   const announce = (message: string) => setAnnouncement({ message, key: Date.now() });
 
-  // Minimized while answering: the answer keeps coming. One that finishes while minimized is "unseen"
-  // until Jordan opens the assistant: the pill says so (it never pops open by itself), it is announced,
-  // and reopening always brings back that conversation, on any page.
-  const [unseen, setUnseen] = useState<string | null>(null);
-  const watched = useRef<{ id?: string; live: boolean }>({ live: false });
+  // Answers keep coming when Jordan minimizes or opens another conversation. One that finishes unseen is
+  // "unread": a dot in the history, announced once, and for the open conversation "Answer ready" on the pill
+  // (it never pops open by itself). Reopening always brings that conversation back, on any page.
+  const [unread, setUnread] = useState<ReadonlySet<string>>(() => new Set());
+  const watched = useRef(new Map<string, { turnId: string; live: boolean }>());
   useEffect(() => {
     const before = watched.current;
-    watched.current = { id: lastTurn?.id, live: isAnswering };
-    if (!lastTurn || isOpen || before.id !== lastTurn.id || !before.live) return;
-    if (lastTurn.phase !== "done" && lastTurn.phase !== "failed") return;
-    setUnseen(lastTurn.id);
-    announce(
-      lastTurn.phase === "done"
-        ? `Answer ready for “${lastTurn.prompt}”. Open ${ASSISTANT_NAME} to read it.`
-        : `The answer to “${lastTurn.prompt}” failed. Open ${ASSISTANT_NAME} to try again.`,
-    );
-  }, [lastTurn?.id, lastTurn?.phase, isAnswering, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps -- announces on the change itself
-  // Read once opened; still "the answer Jordan came back for" (its follow-ups, not the page's) until minimized again.
-  const wasOpen = useRef(isOpen);
+    const next = new Map<string, { turnId: string; live: boolean }>();
+    const messages: string[] = [];
+    const finishedIds: string[] = [];
+    for (const candidate of conversations) {
+      const last = candidate.turns[candidate.turns.length - 1];
+      if (!last) continue;
+      next.set(candidate.id, { turnId: last.id, live: isLive(last) });
+      const was = before.get(candidate.id);
+      const finished = was?.turnId === last.id && was.live && (last.phase === "done" || last.phase === "failed");
+      const inView = candidate.id === conversation?.id && isOpen;
+      if (!finished || inView) continue;
+      finishedIds.push(candidate.id);
+      const ok = last.phase === "done";
+      messages.push(
+        candidate.id === conversation?.id
+          ? ok
+            ? `Answer ready for “${last.prompt}”. Open ${ASSISTANT_NAME} to read it.`
+            : `The answer to “${last.prompt}” failed. Open ${ASSISTANT_NAME} to try again.`
+          : `${ok ? "Answer ready" : "Answer failed"} in “${candidate.title}”. It's in your conversation history.`,
+      );
+    }
+    watched.current = next;
+    // Several can finish together: one announcement for all. Ids of conversations that are gone are dropped.
+    const existing = new Set(conversations.map((candidate) => candidate.id));
+    setUnread((current) => {
+      const kept = [...current, ...finishedIds].filter((id) => existing.has(id));
+      return kept.length === current.size && finishedIds.length === 0 ? current : new Set(kept);
+    });
+    if (messages.length > 0) announce(messages.join(" "));
+  }, [conversations, conversation?.id, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps -- announces on the change itself
+  // A quote is only sent while it can be seen above the input: however the assistant closes, it goes.
   useEffect(() => {
-    if (wasOpen.current && !isOpen) setUnseen(null);
-    wasOpen.current = isOpen;
+    if (!isOpen) setQuote(null);
   }, [isOpen]);
-  const cameBackFor = !!unseen && unseen === lastTurn?.id;
-  const hasUnseen = !isOpen && cameBackFor;
+
+  // Shown = read. It stays "the answer Jordan came back for" (its follow-ups, not the page's) until minimized
+  // or another question is asked: keyed to that answer, not the conversation.
+  const [cameBackFor, setCameBackFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isOpen) return setCameBackFor(null);
+    if (!conversation || !unread.has(conversation.id)) return;
+    setCameBackFor(conversation.turns[conversation.turns.length - 1]?.id ?? null);
+    setUnread((current) => {
+      const next = new Set(current);
+      next.delete(conversation.id);
+      return next;
+    });
+  }, [isOpen, conversation?.id, unread]); // eslint-disable-line react-hooks/exhaustive-deps -- keyed on the conversation shown
+  const hasUnseen = !isOpen && !!conversation && unread.has(conversation.id);
+  const cameBack = hasUnseen || (!!lastTurn && cameBackFor === lastTurn.id);
+  const liveIds = new Set(conversations.filter((candidate) => candidate.turns.some(isLive)).map((candidate) => candidate.id));
+  // The history button's dot: something new in a conversation other than the open one.
+  const otherIds = conversations.filter((candidate) => candidate.id !== conversation?.id).map((candidate) => candidate.id);
+  const historyDot = otherIds.some((id) => unread.has(id)) ? "unread" : otherIds.some((id) => liveIds.has(id)) ? "live" : undefined;
   // What the pill says instead of the page hint while an answer is under way or waiting to be read.
   const pillStatus =
     isOpen || !lastTurn
@@ -181,7 +214,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     actions.setForm("collapsed");
     setQuote(null); // a quote is only sent while it can be seen above the input
     setSheetSize("full");
-    setView("thread");
+    setHistoryOpen(false);
     inputRef.current?.focus({ preventScroll: true });
     announce(`${ASSISTANT_NAME} minimized. Your conversation is kept.`);
   }
@@ -300,7 +333,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
   }
 
   function ask(prompt: string, about: AskContext | null | undefined = contextFor(prompt), askedOn: Route = route) {
-    setView("thread");
+    setHistoryOpen(false);
     setQuote(null);
     void actions.ask(prompt, askedOn, about);
     // Focus rule: after asking, Jordan stays in the input to type a follow-up.
@@ -309,9 +342,9 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
 
   /**
    * Escape rule: one step per press, innermost first. Esc never deletes the conversation.
-   * 1. an answer is streaming → stop it (any form)
-   *    (layers that handle Esc themselves close first: feedback form, dictation)
-   * 2. the conversations list → back to the conversation
+   * 1. the history dropdown → closes, back on its button
+   *    (layers that handle Esc themselves close first: tooltip, feedback form, dictation, selection menu)
+   * 2. an answer is streaming → stop it (any form)
    * 3. inline → collapse to the input
    * 4. panel → hand focus back to the page (the cited line, else the page heading);
    *    the panel stays, because it sits beside the page rather than over it
@@ -319,14 +352,14 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
    */
   function onKeyDown(event: { key: string; defaultPrevented: boolean; preventDefault(): void }) {
     if (event.key !== "Escape" || event.defaultPrevented) return;
+    if (historyOpen) {
+      event.preventDefault();
+      closeHistory();
+      return;
+    }
     if (isAnswering) {
       event.preventDefault();
       stopAnswer();
-      return;
-    }
-    if (shownView === "list") {
-      event.preventDefault();
-      backToThread();
       return;
     }
     if (isSheet && sheetSize === "full") {
@@ -346,37 +379,62 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     }
   }
 
-  function showList() {
-    setView("list");
-    announce("All conversations.");
+  function toggleHistory() {
+    setHistoryOpen((open) => !open);
   }
 
-  // Leave the list without choosing (Esc): back on the button that opened it.
-  function backToThread() {
-    setView("thread");
-    requestAnimationFrame(() =>
-      (rootRef.current?.querySelector<HTMLElement>(".assistant-back") ?? inputRef.current)?.focus({ preventScroll: true }),
-    );
+  // Closed without choosing (Esc, or the button again): back on the button that opened it.
+  function closeHistory() {
+    setHistoryOpen(false);
+    requestAnimationFrame(() => document.getElementById("assistant-history-button")?.focus({ preventScroll: true }));
+  }
+
+  // A press outside the dropdown (and its button) closes it, leaving focus where the press put it.
+  useEffect(() => {
+    if (!historyOpen) return;
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Element;
+      if (target.closest?.(".history-popover, #assistant-history-button")) return;
+      setHistoryOpen(false);
+      // A press on something that can't take focus would leave it on the row that just went: use the button.
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) document.getElementById("assistant-history-button")?.focus({ preventScroll: true });
+      });
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [historyOpen]);
+
+  // Asking about a selection continues the open conversation when it is about this page. It starts a new
+  // one when the conversation belongs to another page (as the pill does), or is busy answering (that answer
+  // carries on in the background, marked in the history).
+  function startFreshForSelection() {
+    if (!conversation || !(movedPage || isAnswering)) return;
+    actions.newConversation();
+    setHistoryOpen(false);
+    announce(`New conversation. “${conversation.title}” is in your conversation history.`);
   }
 
   function startNewConversation() {
     actions.newConversation();
-    setView("thread");
+    setHistoryOpen(false);
     setSheetSize("full");
     inputRef.current?.focus({ preventScroll: true });
     announce("New conversation.");
   }
 
   function openConversation(id: string) {
-    setView("thread");
+    setHistoryOpen(false);
     // Focus rule: after choosing, Jordan lands in the input, ready to continue that thread.
     inputRef.current?.focus({ preventScroll: true });
     if (id === conversation?.id) return;
-    const interrupted = isAnswering;
+    const leftAnswering = isAnswering ? conversation?.title : undefined;
     actions.openConversation(id);
     setSheetSize("full");
     const title = conversations.find((candidate) => candidate.id === id)?.title;
-    announce(`${interrupted ? "Stopped the answer in progress. " : ""}Opened “${title ?? "earlier conversation"}”.`);
+    announce(
+      `Opened “${title ?? "earlier conversation"}”.${leftAnswering ? ` “${leftAnswering}” keeps answering; it's marked in the history.` : ""}`,
+    );
   }
 
   const titleOf = (id: string) => conversations.find((candidate) => candidate.id === id)?.title ?? "conversation";
@@ -445,7 +503,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     turns.filter((turn) => !isPagePrompt(turn.prompt) || pageKey(turn.askedOn) === routeKey).map((turn) => turn.prompt),
   );
   // Moved on from the page the conversation is about (an answer still coming, or not yet read, doesn't count).
-  const movedPage = !!lastTurn && !isAnswering && !cameBackFor && pageKey(lastTurn.askedOn) !== routeKey;
+  const movedPage = !!lastTurn && !isAnswering && !cameBack && pageKey(lastTurn.askedOn) !== routeKey;
   // Only offered through the input (there is no strip of page questions), so one is enough.
   const pagePrompts = movedPage ? startersFor(route).prompts.filter((prompt) => !asked.has(prompt)).slice(0, 1) : [];
   const suggestions = quote
@@ -460,7 +518,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
           ? lastTurn.suggestions
           : [];
   // The first one waits in the input, ready to send; chips only when there is a choice.
-  const inputSuggestion = isOpen && shownView === "thread" ? suggestions[0] : undefined;
+  const inputSuggestion = isOpen ? suggestions[0] : undefined;
 
   return (
     <div
@@ -508,46 +566,50 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
       >
         <div className="assistant-surface-inner">
           <SurfaceHeader
-            title={shownView === "list" ? "Conversations" : conversation?.title ?? ASSISTANT_NAME}
+            title={conversation?.title ?? ASSISTANT_NAME}
             form={form}
-            view={shownView}
             hasConversations={conversations.length > 0}
-            canStartNew={!!conversation || shownView === "list"}
-            onShowList={showList}
+            historyOpen={historyOpen}
+            historyDot={historyDot}
+            canStartNew={!!conversation}
+            onToggleHistory={toggleHistory}
             onNewConversation={startNewConversation}
             onToggleForm={toggleForm}
             onClose={collapse}
           />
-          {shownView === "list" ? (
-            <ConversationList
-              conversations={conversations}
-              currentId={conversation?.id ?? null}
-              onOpen={openConversation}
-              onArchive={(id) => {
-                const title = titleOf(id);
-                actions.archiveConversation(id);
-                announce(`Archived “${title}”.`);
-              }}
-              onRestore={(id) => {
-                const title = titleOf(id);
-                actions.unarchiveConversation(id);
-                announce(`Restored “${title}” to active.`);
-              }}
-              onDelete={(id) => {
-                const title = titleOf(id);
-                actions.deleteConversation(id);
-                if (conversations.length === 1) {
-                  // That was the last one: back to the start screen, ready to ask.
-                  setView("thread");
-                  inputRef.current?.focus({ preventScroll: true });
-                }
-                announce(`Deleted “${title}”.`);
-              }}
-            />
+          {historyOpen && conversations.length > 0 ? (
+            <div className="history-popover" id="assistant-history" role="dialog" aria-label="Conversation history">
+              <ConversationList
+                conversations={conversations}
+                currentId={conversation?.id ?? null}
+                liveIds={liveIds}
+                unreadIds={unread}
+                onOpen={openConversation}
+                onArchive={(id) => {
+                  const title = titleOf(id);
+                  actions.archiveConversation(id);
+                  announce(`Archived “${title}”.`);
+                }}
+                onRestore={(id) => {
+                  const title = titleOf(id);
+                  actions.unarchiveConversation(id);
+                  announce(`Restored “${title}” to active.`);
+                }}
+                onDelete={(id) => {
+                  const title = titleOf(id);
+                  actions.deleteConversation(id);
+                  if (conversations.length === 1) {
+                    // That was the last one: the dropdown goes, back to the start screen, ready to ask.
+                    setHistoryOpen(false);
+                    inputRef.current?.focus({ preventScroll: true });
+                  }
+                  announce(`Deleted “${title}”.`);
+                }}
+              />
+            </div>
           ) : null}
-          {/* The thread stays mounted behind the list, so its scroll position survives a look at it. */}
           {conversation ? (
-            <div className="assistant-thread-slot" hidden={shownView !== "thread"}>
+            <div className="assistant-thread-slot">
               <Thread
                 turns={turns}
                 isOpen={isOpen}
@@ -557,9 +619,9 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
                 onFeedback={giveFeedback}
               />
             </div>
-          ) : shownView === "thread" ? (
-            <ZeroState route={route} onAsk={(prompt) => ask(prompt)} />
-          ) : null}
+          ) : (
+            <ZeroState route={route} prompts={quote ? quotePrompts(quote) : undefined} onAsk={(prompt) => ask(prompt)} />
+          )}
         </div>
       </section>
 
@@ -599,7 +661,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
           if (fresh) actions.newConversation();
           actions.setForm("inline");
           if (reason === "click") inputRef.current?.focus({ preventScroll: true });
-          if (fresh) announce(`New conversation for this page. “${conversation.title}” is under All conversations.`);
+          if (fresh) announce(`New conversation for this page. “${conversation.title}” is in your conversation history.`);
           else if (conversation) announce(`Showing your conversation, “${conversation.title}”.`);
         }}
       />
@@ -608,10 +670,13 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
       <Tooltips />
       <SelectionAsk
         route={route}
-        onAsk={(prompt, selected) => ask(prompt, selected)}
+        onAsk={(prompt, selected) => {
+          startFreshForSelection();
+          ask(prompt, selected);
+        }}
         onAttach={(selected) => {
+          startFreshForSelection();
           setQuote(selected);
-          setView("thread");
           if (!isOpen) actions.setForm("inline");
           inputRef.current?.focus({ preventScroll: true });
           announce(`Quoted “${selected.text}”. Ask ${ASSISTANT_NAME} about it.`);

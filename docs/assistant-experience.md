@@ -60,8 +60,10 @@ Aria AI is a coaching assistant inside the Mindtickle platform, used by Jordan A
 
 ### 5. Conversations
 - They survive minimizing, page changes and reloads (saved to localStorage).
-- "All conversations" lists them. They can be archived, restored or deleted, and delete needs no confirmation.
+- The **history** button in the header opens a dropdown over the conversation. Archive and delete show on hover (or keyboard focus); delete needs no confirmation; archived ones can be restored.
 - Without archived items the list is flat; with them, Active and Archived become sections.
+- **Answers keep coming in the background.** Opening another conversation (or starting a new one) no longer stops an answer. Its row shows a pulsing dot and "Answering"; once it finishes unseen, a solid dot and "New answer" until opened. The history button carries a dot when another conversation has news. Archiving or deleting a conversation stops its answer.
+- **Asking about a selection** continues the open conversation when it is about this page; it starts a new one when the conversation belongs to another page or is busy answering (that answer carries on, marked in the history).
 - Deleting the last conversation returns to the start screen with this page's suggestions.
 
 ### 6. Feedback
@@ -78,7 +80,7 @@ One step per press, innermost first. Escape never deletes anything.
 
 1. A layer that owns Escape closes: tooltip → feedback dialog → dictation or its note → selection menu.
 2. An answer in progress stops. Still thinking (no words yet): the question is taken back and returns to the input, caret at the end, to edit or resend; a first question returns to the start screen. Mid-answer: what arrived stays, and the input offers the same question again (Enter re-asks it).
-3. The conversations list goes back to the thread.
+3. (Before 2.) The history dropdown closes, back on its button.
 4. Then, by form:
 
 | Form | Escape |
@@ -92,14 +94,14 @@ One step per press, innermost first. Escape never deletes anything.
 
 | Moment | Where focus goes |
 | --- | --- |
-| Open (click or Enter on the pill) | The input. On the page the conversation is about, it resumes; on another page it starts fresh with that page's suggestions, and the earlier conversation is under "All conversations" (announced). |
+| Open (click or Enter on the pill) | The input. On the page the conversation is about, it resumes; on another page it starts fresh with that page's suggestions, and the earlier conversation is in the history (announced). |
 | Ask a question | Stays in the input, ready for a follow-up |
 | Minimize | Stays in the input (now the pill) |
 | Open a source | The cited line on the call |
 | Dock to the panel (automatic) | Doesn't move; the move is announced |
 | Toggle floating / panel | Stays on the toggle |
-| Open the list / pick a conversation | The list's first row / the input |
-| Escape from the list | The "All conversations" button |
+| Open the history / pick a conversation | The open conversation's row (else the first) / the input |
+| Escape from the history | The history button |
 | Delete a conversation | The next row, else the previous one; the input after the last |
 | 👎 dialog | Its first reason; on close, back to 👎 |
 | Selection menu | Alt+A moves in, ↑/↓ move, Escape returns to where focus was; choosing goes to the input |
@@ -138,7 +140,7 @@ The thread is deliberately not `role="log"`, which would read every chunk.
 | The answer finishes while minimized | The pill says "Answer ready" with an accent dot (or "Answer failed"); it never pops open by itself. Announced once: "Answer ready for “…”. Open Aria AI to read it." Opened, the input offers that answer's follow-up. (The unread mark is not kept across a reload; the conversation is.) |
 | Page changed while minimized and answering | Same as above: reopening on any page brings back that conversation, landed on the answer. |
 | Page changed while open and answering | The answer keeps streaming in the card. The question shows the call it was about; the input then offers the new page's question. |
-| Minimized, then reopened on another page | The pill promised help with this page, so it opens fresh here; the conversation is kept, one step away under "All conversations". On its own page it resumes. An answer still streaming always resumes. |
+| Minimized, then reopened on another page | The pill promised help with this page, so it opens fresh here; the conversation is kept, one step away in the history. On its own page it resumes. An answer still streaming always resumes. |
 | Something typed while it was thinking, then Escape | Kept, after the returned question. |
 | A narrow window while the panel is open | It falls back to floating; the panel width preference is kept. |
 | The same source clicked twice | It checks where the line is now, rather than waiting for a scroll that won't happen. |

@@ -320,3 +320,9 @@ Steps:
 ## Feedback v9 (built)
 
 - Minimized while answering: the pill shows the live step; when the answer finishes it shows "Answer ready" with a dot (or failed), announced once. Reopening an unread or running answer always resumes that conversation, on any page; the fresh-start rule only applies once it has been read. Step announcements are muted while minimized.
+
+## Feedback v10 (built)
+
+- The ← back arrow and the separate list screen are replaced by a history button in the header with a dropdown (Active / Archived kept). Archive and delete show on hover or keyboard focus only.
+- Answers keep coming when switching conversation; rows show "Answering" (pulsing dot) or "New answer" (solid dot), and the history button has a dot when another conversation has news. Archive or delete stops a conversation's answer.
+- Asking about a selection continues the open conversation when it is about this page, and starts a new one when it belongs to another page or is busy answering.

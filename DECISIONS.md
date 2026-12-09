@@ -16,11 +16,11 @@ The wait reads like thinking, not loading. Each step ticks off with a timer, and
 
 ## Escape and focus
 
-One step per press, innermost first, never deleting anything: tooltip, dialog, dictation or selection menu; then an answer stops (still thinking, the question goes back into the input to edit; mid-answer, the input offers it again); then the list closes. Then:
+One step per press, innermost first, never deleting anything: tooltip, dialog, dictation, selection menu or history dropdown; then an answer stops (still thinking, the question goes back into the input to edit; mid-answer, the input offers it again). Then:
 
 | Form | Escape | Focus |
 | --- | --- | --- |
-| Pill | — | Click or Enter reopens the conversation; on another page it starts fresh, the earlier one a step away under "All conversations" |
+| Pill | — | Click or Enter reopens the conversation; on another page it starts fresh, the earlier one in the history |
 | Floating | Minimizes; conversation kept | Stays in the input |
 | Panel | Focus to the page (cited line, else heading); panel stays | Docking doesn't move focus; it's announced |
 | Sheet | Full → half → pill | Full is modal: page `inert`, Tab trapped |

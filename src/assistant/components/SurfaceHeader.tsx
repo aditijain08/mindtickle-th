@@ -5,12 +5,13 @@ import type { Form } from "../types";
 type SurfaceHeaderProps = {
   title: string;
   form: Form;
-  /** The conversation (or the zero state), or the list of all conversations. */
-  view: "thread" | "list";
-  /** There are conversations to go back to: shows the ← button. */
+  /** There are conversations: the history button is offered. */
   hasConversations: boolean;
+  historyOpen: boolean;
+  /** Something new in another conversation: an answer coming in ("live") or finished unseen ("unread"). */
+  historyDot?: "live" | "unread";
   canStartNew: boolean;
-  onShowList: () => void;
+  onToggleHistory: () => void;
   onNewConversation: () => void;
   /** Inline ⇄ panel. One button whose label flips, so focus stays on it when the form changes. */
   onToggleForm: () => void;
@@ -19,19 +20,29 @@ type SurfaceHeaderProps = {
 };
 
 export function SurfaceHeader({
-  title, form, view, hasConversations, canStartNew, onShowList, onNewConversation, onToggleForm, onClose,
+  title, form, hasConversations, historyOpen, historyDot, canStartNew, onToggleHistory, onNewConversation, onToggleForm, onClose,
 }: SurfaceHeaderProps) {
   const isPanel = form === "panel";
+  const dotLabel = historyDot === "unread" ? ", a new answer" : historyDot === "live" ? ", an answer in progress" : "";
   return (
     <header className="assistant-header">
-      {view === "list" ? null : hasConversations ? (
-        <button className="icon-button assistant-back" type="button" aria-label="All conversations" data-tooltip="All conversations" onClick={onShowList}>
-          <Icons.arrowLeft data-icon="inline-only" />
-        </button>
-      ) : (
-        <Icons.sparkles data-icon="inline-start" className="assistant-mark" aria-hidden="true" />
-      )}
+      <Icons.sparkles data-icon="inline-start" className="assistant-mark" aria-hidden="true" />
       <h2 className="assistant-title" id="assistant-title" tabIndex={-1}>{title}</h2>
+      {hasConversations ? (
+        <button
+          id="assistant-history-button"
+          className="icon-button history-button"
+          type="button"
+          aria-label={`Conversation history${dotLabel}`}
+          aria-expanded={historyOpen}
+          aria-controls={historyOpen ? "assistant-history" : undefined}
+          data-tooltip="Conversation history"
+          data-dot={historyDot}
+          onClick={onToggleHistory}
+        >
+          <Icons.history data-icon="inline-only" />
+        </button>
+      ) : null}
       <button
         className="icon-button"
         type="button"

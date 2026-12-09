@@ -8,6 +8,9 @@ type Section = "active" | "archived";
 type ConversationListProps = {
   conversations: Conversation[];
   currentId: string | null;
+  /** Conversations with an answer coming in, and with one that finished unseen: each row shows a dot. */
+  liveIds: ReadonlySet<string>;
+  unreadIds: ReadonlySet<string>;
   onOpen: (id: string) => void;
   onArchive: (id: string) => void;
   onRestore: (id: string) => void;
@@ -15,14 +18,14 @@ type ConversationListProps = {
 };
 
 /**
- * All conversations. With nothing archived it is one plain list; otherwise two
+ * The conversation history (shown in the header's dropdown). With nothing archived it is one plain list; otherwise two
  * collapsible sections, Active (open to start) and Archived (closed to start),
  * each shown only while it has conversations.
  * Each row opens its conversation and has archive (or restore) and delete;
  * delete is immediate. Focus never drops to <body>: after a row leaves its
  * section, the next row (or the previous, or a section toggle) is focused.
  */
-export function ConversationList({ conversations, currentId, onOpen, onArchive, onRestore, onDelete }: ConversationListProps) {
+export function ConversationList({ conversations, currentId, liveIds, unreadIds, onOpen, onArchive, onRestore, onDelete }: ConversationListProps) {
   const listRef = useRef<HTMLDivElement>(null);
   // Active starts open, Archived closed, unless the open conversation is archived (so its row can take focus).
   const [expanded, setExpanded] = useState<Record<Section, boolean>>(() => ({
@@ -67,6 +70,7 @@ export function ConversationList({ conversations, currentId, onOpen, onArchive, 
         {items.map((conversation, index) => {
           const isCurrent = conversation.id === currentId;
           const questions = conversation.turns.length;
+          const status = liveIds.has(conversation.id) ? "live" : unreadIds.has(conversation.id) ? "unread" : undefined;
           return (
             <li key={conversation.id} className="conversation-row" data-row-id={conversation.id} data-current={isCurrent || undefined}>
               <button
@@ -75,8 +79,13 @@ export function ConversationList({ conversations, currentId, onOpen, onArchive, 
                 aria-current={isCurrent ? "true" : undefined}
                 onClick={() => onOpen(conversation.id)}
               >
-                <span className="conversation-title">{conversation.title}</span>
+                <span className="conversation-title">
+                  {status ? <span className="conversation-dot" data-status={status} aria-hidden="true" /> : null}
+                  <span className="conversation-title-text">{conversation.title}</span>
+                </span>
                 <span className="conversation-meta">
+                  {status === "live" ? <span className="conversation-status">Answering · </span> : null}
+                  {status === "unread" ? <span className="conversation-status">New answer · </span> : null}
                   {isCurrent ? <span className="conversation-now">Open now · </span> : null}
                   {whenLabel(conversation.updatedAt)} · {questions} {questions === 1 ? "question" : "questions"}
                 </span>

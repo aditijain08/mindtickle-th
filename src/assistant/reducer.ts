@@ -129,15 +129,23 @@ export function reducer(state: AssistantState, action: Action): AssistantState {
         isLive(turn) ? { ...turn, phase: "stopped", endedAt: action.now } : turn,
       );
     case "retract": {
-      // As if never sent: back to the conversations as they were before the question (order, archive,
-      // the cap), which only the question changed. Only an answer with nothing in it can be taken back.
-      const turn = state.conversations.flatMap((conversation) => conversation.turns).find((candidate) => candidate.id === action.turnId);
-      if (!turn || turn.text || turn.artifact) return state;
-      const sourceStillExists = action.before.conversations.some((c) => c.turns.some((t) => t.id === state.activeSource?.turnId));
+      // As if never sent, for the conversation it was asked in: back to how it was before the question (its
+      // place and archive state), or gone if the question started it. Every other conversation stays exactly
+      // as it is now, including changes Jordan made to them while it was thinking.
+      const owner = state.conversations.find((conversation) => conversation.turns.some((turn) => turn.id === action.turnId));
+      const turn = owner?.turns.find((candidate) => candidate.id === action.turnId);
+      if (!owner || !turn || turn.text || turn.artifact) return state; // only an empty answer can be taken back
+      const others = state.conversations.filter((conversation) => conversation.id !== owner.id);
+      const beforeIndex = action.before.conversations.findIndex((conversation) => conversation.id === owner.id);
+      const previous = action.before.conversations[beforeIndex];
+      if (previous) others.splice(Math.min(beforeIndex, others.length), 0, previous);
+      const currentId = state.currentId === owner.id ? (previous ? owner.id : action.before.currentId) : state.currentId;
+      const conversations = others;
+      const sourceStillExists = conversations.some((c) => c.turns.some((t) => t.id === state.activeSource?.turnId));
       return {
         ...state,
-        conversations: action.before.conversations,
-        currentId: action.before.currentId,
+        conversations,
+        currentId: conversations.some((conversation) => conversation.id === currentId) ? currentId : null,
         activeSource: sourceStillExists ? state.activeSource : null,
       };
     }
@@ -145,13 +153,14 @@ export function reducer(state: AssistantState, action: Action): AssistantState {
       return updateTurn(state, action.turnId, (turn) =>
         isLive(turn) ? { ...turn, phase: "failed", endedAt: action.now } : turn,
       );
+    // Switching conversation doesn't stop an answer: it finishes in the background (marked in the history).
     case "newConversation":
-      return { ...stopLive(state, action.now), currentId: null, activeSource: null };
+      return { ...state, currentId: null, activeSource: null };
     case "openConversation":
       if (!state.conversations.some((conversation) => conversation.id === action.id)) return state;
-      return { ...stopLive(state, action.now), currentId: action.id, activeSource: null };
+      return { ...state, currentId: action.id, activeSource: null };
     case "archiveConversation": {
-      const settled = action.id === state.currentId ? stopLive(state, action.now) : state;
+      const settled = stopLiveIn(state, action.id, action.now);
       const conversations = settled.conversations.map((conversation) =>
         conversation.id === action.id && conversation.archivedAt === undefined
           ? { ...conversation, archivedAt: action.now }
@@ -167,7 +176,7 @@ export function reducer(state: AssistantState, action: Action): AssistantState {
       return { ...state, conversations: capped([withoutArchive(restored), ...others], action.now) };
     }
     case "deleteConversation": {
-      const settled = action.id === state.currentId ? stopLive(state, action.now) : state;
+      const settled = stopLiveIn(state, action.id, action.now);
       return leave(settled, action.id, settled.conversations.filter((conversation) => conversation.id !== action.id));
     }
     case "setFeedback":
@@ -221,9 +230,13 @@ function withoutArchive(conversation: Conversation): Conversation {
  * rather than being lost. Then keep the MAX_ARCHIVED most recently archived.
  */
 function capped(conversations: Conversation[], now: number): Conversation[] {
+  // A conversation with an answer coming in is never moved by the cap (its stream would write into an
+  // archived or dropped conversation); it counts, and an older idle one goes instead.
   let active = 0;
   const settled = conversations.map((conversation) =>
-    conversation.archivedAt === undefined && ++active > MAX_CONVERSATIONS ? { ...conversation, archivedAt: now } : conversation,
+    conversation.archivedAt === undefined && ++active > MAX_CONVERSATIONS && !conversation.turns.some(isLive)
+      ? { ...conversation, archivedAt: now }
+      : conversation,
   );
   const keptArchived = new Set(
     settled
@@ -237,6 +250,13 @@ function capped(conversations: Conversation[], now: number): Conversation[] {
 
 function stopLive(state: AssistantState, now: number): AssistantState {
   const live = liveTurn(state);
+  return live ? reducer(state, { type: "stop", turnId: live.id, now }) : state;
+}
+
+/** Stop an answer still coming in one conversation (archiving or deleting it). */
+function stopLiveIn(state: AssistantState, conversationId: string, now: number): AssistantState {
+  const turns = state.conversations.find((conversation) => conversation.id === conversationId)?.turns ?? [];
+  const live = turns.find(isLive);
   return live ? reducer(state, { type: "stop", turnId: live.id, now }) : state;
 }
 
