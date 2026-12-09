@@ -15,7 +15,7 @@ import { SurfaceHeader } from "./assistant/components/SurfaceHeader";
 import { Thread } from "./assistant/components/Thread";
 import { ZeroState } from "./assistant/components/ZeroState";
 import { currentConversation, isLive } from "./assistant/reducer";
-import type { AskContext, EvidenceSource, Feedback, Form, SheetSize } from "./assistant/types";
+import type { AskContext, EvidenceSource, Feedback, Form, SheetSize, Turn } from "./assistant/types";
 import { NARROW_QUERY, prefersReducedMotion, scrollBehavior, useMediaQuery } from "./assistant/usePrefersReducedMotion";
 import "./assistant/assistant.css";
 import type { Route } from "./shell/router";
@@ -240,6 +240,25 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     return context;
   }
 
+  // Stopping (Escape or the stop button). Stopped before any answer arrived, the question is taken back:
+  // it returns to the input to edit or resend (with its quote, if it had one), as if never sent.
+  // Stopped mid-answer, what arrived stays and the input offers the question again.
+  const [restore, setRestore] = useState<{ text: string; key: number }>();
+  // Sent again as it is, the taken-back question keeps the page and context it was asked with.
+  const withdrawnRef = useRef<Turn | null>(null);
+  function stopAnswer() {
+    const withdrawn = actions.stop();
+    withdrawnRef.current = withdrawn;
+    if (withdrawn) {
+      setRestore({ text: withdrawn.prompt, key: Date.now() });
+      if (withdrawn.context?.kind === "quote") setQuote(withdrawn.context);
+      announce("Stopped. Your question is back in the input to edit or send again.");
+    } else {
+      announce("Stopped. The answer so far is kept. Press Enter to ask again.");
+    }
+    inputRef.current?.focus({ preventScroll: true });
+  }
+
   function ask(prompt: string, about: AskContext | null | undefined = contextFor(prompt), askedOn: Route = route) {
     setView("thread");
     setQuote(null);
@@ -262,7 +281,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     if (isAnswering) {
       event.preventDefault();
-      actions.stop();
+      stopAnswer();
       return;
     }
     if (shownView === "list") {
@@ -392,11 +411,13 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     ? quotePrompts(quote)
     : !conversation
     ? startersFor(route).prompts
-    : pagePrompts.length > 0
-      ? pagePrompts
-      : lastTurn?.phase === "done"
-        ? lastTurn.suggestions
-        : [];
+    : lastTurn?.phase === "stopped" || lastTurn?.phase === "failed"
+      ? [lastTurn.prompt] // the question again, ready to re-ask (or edit)
+      : pagePrompts.length > 0
+        ? pagePrompts
+        : lastTurn?.phase === "done"
+          ? lastTurn.suggestions
+          : [];
   // The first one waits in the input, ready to send; chips only when there is a choice.
   const inputSuggestion = isOpen && shownView === "thread" ? suggestions[0] : undefined;
 
@@ -505,7 +526,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
         ref={inputRef}
         isOpen={isOpen}
         isLive={isAnswering}
-        hasConversation={!!conversation}
+        hasConversation={!!conversation && !movedPage}
         hint={pageHint(route)}
         suggestion={inputSuggestion}
         quote={isOpen ? quote : null}
@@ -514,18 +535,30 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
           announce("Quote removed.");
         }}
         onAnnounce={announce}
-        onAsk={ask}
-        onStop={() => {
-          actions.stop();
-          inputRef.current?.focus({ preventScroll: true });
+        restore={restore}
+        onAsk={(prompt) => {
+          // A stopped or taken-back question sent again as it is goes out as it was first asked,
+          // unless Jordan has since attached a quote (that is a new question).
+          const withdrawn = withdrawnRef.current;
+          withdrawnRef.current = null;
+          const stopped = lastTurn && (lastTurn.phase === "stopped" || lastTurn.phase === "failed") ? lastTurn : null;
+          const original = !quote ? (withdrawn?.prompt === prompt ? withdrawn : stopped?.prompt === prompt ? stopped : null) : null;
+          if (original) ask(prompt, original.context, original.askedOn);
+          else ask(prompt);
         }}
+        onStop={stopAnswer}
         onOpen={(reason) => {
           if (isOpen) return;
           // Tabbing through only previews suggestions; reopening a conversation needs a click or the button.
           if (reason === "focus" && conversation) return;
+          // The pill promised help with this page. If the conversation belongs to another page, start fresh
+          // here; the earlier one is kept, one step away under "All conversations".
+          const fresh = !!conversation && movedPage;
+          if (fresh) actions.newConversation();
           actions.setForm("inline");
           if (reason === "click") inputRef.current?.focus({ preventScroll: true });
-          if (conversation) announce(`Showing your conversation, “${conversation.title}”.`);
+          if (fresh) announce(`New conversation for this page. “${conversation.title}” is under All conversations.`);
+          else if (conversation) announce(`Showing your conversation, “${conversation.title}”.`);
         }}
       />
 

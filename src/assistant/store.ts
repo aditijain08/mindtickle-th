@@ -118,6 +118,7 @@ function isConversation(value: unknown): value is Conversation {
 /** Actions Jordan would be surprised to see undone by a crash: saved at once, not on the 500 ms throttle. */
 const SAVE_NOW = new Set<Action["type"]>([
   "stop",
+  "retract",
   "newConversation",
   "openConversation",
   "archiveConversation",

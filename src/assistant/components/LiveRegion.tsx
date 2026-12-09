@@ -23,10 +23,16 @@ export function LiveRegion({ turn, extra }: { turn: Turn | undefined; extra?: { 
 
   const key = turn ? `${turn.id}|${turn.phase}|${turn.steps.length}` : null;
 
+  const seenTurn = useRef<string | null>(null);
   useEffect(() => {
     if (!turn || key === null) return;
     const previous = seen.current;
+    const switched = seenTurn.current !== null && seenTurn.current !== turn.id;
     seen.current = key;
+    seenTurn.current = turn.id;
+    // A different turn that isn't a new question starting (another conversation opened, or the newest
+    // question taken back by stopping it) is not news: those changes announce themselves.
+    if (switched && turn.phase !== "thinking") return;
     // Do not announce what was already there on mount (a restored conversation).
     if (previous === null && turn.phase !== "thinking") return;
     if (previous === key) return;

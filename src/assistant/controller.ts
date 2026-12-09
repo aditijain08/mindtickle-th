@@ -4,7 +4,7 @@ import { ask as defaultAsk, sendFeedback, type AskOptions } from "./client";
 import { liveTurn } from "./reducer";
 import { conversationTitle } from "./routeLabel";
 import type { AssistantStore } from "./store";
-import type { AskContext, EvidenceSource, Feedback, Form } from "./types";
+import type { AskContext, AssistantState, EvidenceSource, Feedback, Form, Turn } from "./types";
 
 type AskFn = (prompt: string, options: AskOptions) => AsyncIterable<StreamEvent>;
 
@@ -19,6 +19,8 @@ const id = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? cryp
  */
 export function createAssistantController(store: AssistantStore, askFn: AskFn = defaultAsk, now: () => number = Date.now) {
   let running: AbortController | null = null;
+  /** The conversations before the running question, so stopping it before any answer can undo it exactly. */
+  let beforeRunning: { turnId: string; state: Pick<AssistantState, "conversations" | "currentId"> } | null = null;
 
   function abortRunning() {
     running?.abort();
@@ -33,6 +35,8 @@ export function createAssistantController(store: AssistantStore, askFn: AskFn = 
     running = controller;
 
     const turnId = id();
+    const { conversations, currentId } = store.getState();
+    beforeRunning = { turnId, state: { conversations, currentId } };
     store.dispatch({ type: "ask", conversationId: id(), turnId, prompt: text, askedOn, context, now: now(), title: conversationTitle(text, askedOn) });
 
     try {
@@ -51,10 +55,21 @@ export function createAssistantController(store: AssistantStore, askFn: AskFn = 
     }
   }
 
-  function stop() {
+  /**
+   * Stop the running answer. Stopped before any of it arrived, the question is taken back and returned,
+   * so the UI can put it in the input to edit; otherwise what arrived is kept, marked stopped.
+   */
+  function stop(): Turn | null {
     const live = liveTurn(store.getState());
     abortRunning();
-    if (live) store.dispatch({ type: "stop", turnId: live.id, now: now() });
+    if (!live) return null;
+    if (!live.text && !live.artifact && beforeRunning?.turnId === live.id) {
+      store.dispatch({ type: "retract", turnId: live.id, before: beforeRunning.state });
+      beforeRunning = null;
+      return live;
+    }
+    store.dispatch({ type: "stop", turnId: live.id, now: now() });
+    return null;
   }
 
   return {

@@ -77,7 +77,7 @@ Aria AI is a coaching assistant inside the Mindtickle platform, used by Jordan A
 One step per press, innermost first. Escape never deletes anything.
 
 1. A layer that owns Escape closes: tooltip → feedback dialog → dictation or its note → selection menu.
-2. A streaming answer stops.
+2. An answer in progress stops. Still thinking (no words yet): the question is taken back and returns to the input, caret at the end, to edit or resend; a first question returns to the start screen. Mid-answer: what arrived stays, and the input offers the same question again (Enter re-asks it).
 3. The conversations list goes back to the thread.
 4. Then, by form:
 
@@ -92,7 +92,7 @@ One step per press, innermost first. Escape never deletes anything.
 
 | Moment | Where focus goes |
 | --- | --- |
-| Open (click or Enter on the pill) | The input |
+| Open (click or Enter on the pill) | The input. On the page the conversation is about, it resumes; on another page it starts fresh with that page's suggestions, and the earlier conversation is under "All conversations" (announced). |
 | Ask a question | Stays in the input, ready for a follow-up |
 | Minimize | Stays in the input (now the pill) |
 | Open a source | The cited line on the call |
@@ -125,7 +125,8 @@ The thread is deliberately not `role="log"`, which would read every chunk.
 | Case | Handling |
 | --- | --- |
 | The backend errors mid-answer | The turn is marked **failed**: "Something went wrong.", what arrived is kept, and **Ask again** appears. It is announced. |
-| Jordan stops, or reloads mid-stream | **Stopped**: "The answer above is incomplete." with **Ask again**. A reload never leaves a turn stuck "thinking". |
+| Jordan stops while it is still thinking | The question is taken back into the input (with its quote, if any), as if never sent. Announced: "Your question is back in the input". |
+| Jordan stops mid-answer, or reloads mid-stream | **Stopped**: "The answer above is incomplete.", **Ask again**, and the question waits in the input. A reload never leaves a turn stuck "thinking". |
 | A new question while one is answering | The old stream is aborted (one AbortController) and marked stopped. |
 | Switching conversation mid-answer | The answer stops; "Stopped the answer in progress" is announced. |
 | A question the mock can't answer | It says what it can answer and offers a suggestion, rather than guessing. |
@@ -133,6 +134,8 @@ The thread is deliberately not `role="log"`, which would read every chunk.
 | Too many conversations | Capped (6 active, 10 archived); the oldest go first. |
 | Asking again on an older turn | It is re-asked with the turn's original page and context. |
 | Follow-ups after a quote answer | They stay about the same quote. |
+| Minimized, then reopened on another page | The pill promised help with this page, so it opens fresh here; the conversation is kept, one step away under "All conversations". On its own page it resumes. An answer still streaming always resumes. |
+| Something typed while it was thinking, then Escape | Kept, after the returned question. |
 | A narrow window while the panel is open | It falls back to floating; the panel width preference is kept. |
 | The same source clicked twice | It checks where the line is now, rather than waiting for a scroll that won't happen. |
 | Voice unavailable, blocked or offline | A specific, dismissible note. The next press tries again, since permission or the connection can come back. |

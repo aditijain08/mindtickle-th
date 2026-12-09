@@ -138,13 +138,57 @@ describe("controller", () => {
     expect(turn.suggestions).toEqual([PROMPTS.stakeholders, PROMPTS.oneOnOne]);
   });
 
-  it("stop keeps the partial answer and marks it stopped", async () => {
+  it("stop before any answer takes the question back (and an emptied conversation with it)", async () => {
     const store = createAssistantStore(null);
     const controller = createAssistantController(store);
-    const running = controller.ask(PROMPTS.overview, home); // real timing
-    controller.stop();
+    const running = controller.ask(PROMPTS.overview, home); // real timing: still thinking
+    const withdrawn = controller.stop();
     await running;
-    expect(turns(store.getState())[0].phase).toBe("stopped");
+    expect(withdrawn?.prompt).toBe(PROMPTS.overview);
+    expect(store.getState().conversations).toHaveLength(0);
+    expect(store.getState().currentId).toBeNull();
+  });
+
+  it("stop before any answer keeps the earlier turns of the conversation", async () => {
+    const store = createAssistantStore(null);
+    const controller = createAssistantController(store, instantAsk);
+    await controller.ask(PROMPTS.overview, home);
+    const slow = createAssistantController(store); // real timing for the second question
+    const running = slow.ask(PROMPTS.stakeholders, home);
+    expect(slow.stop()?.prompt).toBe(PROMPTS.stakeholders);
+    await running;
+    expect(turns(store.getState()).map((turn) => turn.prompt)).toEqual([PROMPTS.overview]);
+  });
+
+  it("taking a question back undoes it exactly: an archived conversation stays archived", async () => {
+    const store = createAssistantStore(null);
+    const controller = createAssistantController(store, instantAsk);
+    await controller.ask(PROMPTS.overview, home);
+    const id = store.getState().currentId!;
+    controller.archiveConversation(id);
+    controller.openConversation(id);
+    const before = store.getState().conversations;
+    const slow = createAssistantController(store);
+    const running = slow.ask(PROMPTS.stakeholders, home);
+    expect(store.getState().conversations[0].archivedAt).toBeUndefined(); // asking un-archived it
+    slow.stop();
+    await running;
+    expect(store.getState().conversations).toEqual(before);
+    expect(store.getState().conversations[0].archivedAt).toBeDefined();
+  });
+
+  it("stop mid-answer keeps the partial answer and marks it stopped", async () => {
+    const store = createAssistantStore(null);
+    async function* partial(_prompt: string, { signal }: { signal: AbortSignal }) {
+      yield { type: "text" as const, delta: "Part" };
+      await new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }));
+    }
+    const controller = createAssistantController(store, partial);
+    const running = controller.ask("Hi", home);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(controller.stop()).toBeNull();
+    await running;
+    expect(turns(store.getState())[0]).toMatchObject({ phase: "stopped", text: "Part" });
   });
 
   it("marks a backend error as failed, not stopped", async () => {

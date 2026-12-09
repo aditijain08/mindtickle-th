@@ -15,6 +15,8 @@ type ComposerProps = {
   suggestion?: string;
   /** Text Jordan selected to ask about: shown as a chip above the input until the question is asked. */
   quote: Extract<AskContext, { kind: "quote" }> | null;
+  /** Text to put back in the input (a question taken back by stopping); a new key each time. */
+  restore?: { text: string; key: number };
   onRemoveQuote: () => void;
   onAsk: (prompt: string) => void;
   onStop: () => void;
@@ -31,7 +33,7 @@ const UNSUPPORTED = "Voice input isn't available in this browser. Type your ques
  * on focus); open, it stays where it was and the conversation card grows above it.
  */
 export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Composer(
-  { isOpen, isLive, hasConversation, hint, suggestion, quote, onRemoveQuote, onAsk, onStop, onOpen, onAnnounce },
+  { isOpen, isLive, hasConversation, hint, suggestion, quote, onRemoveQuote, restore, onAsk, onStop, onOpen, onAnnounce },
   inputRef,
 ) {
   const [draft, setDraft] = useState("");
@@ -95,6 +97,20 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
     setVoiceNote(null);
     focusInput();
   }
+
+  // A question taken back by stopping returns to the input, caret at the end, ready to edit or resend.
+  useEffect(() => {
+    if (!restore) return;
+    // Anything typed while it was thinking is kept, after the question.
+    const typed = (document.getElementById("assistant-prompt") as HTMLInputElement | null)?.value.trim() ?? "";
+    const text = typed ? `${restore.text} ${typed}` : restore.text;
+    setDraft(text);
+    const input = document.getElementById("assistant-prompt") as HTMLInputElement | null;
+    requestAnimationFrame(() => {
+      input?.focus({ preventScroll: true });
+      input?.setSelectionRange(text.length, text.length);
+    });
+  }, [restore]);
 
   // A note about voice clears by itself, when Jordan types, or from its × (or Esc).
   useEffect(() => {

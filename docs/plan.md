@@ -311,3 +311,8 @@ Steps:
 - The space under the last message: 3rem floating, 4.5rem in the panel. A finished answer gives back the room it didn't use, so short answers don't leave a screen of white.
 - No permanent call chip. A selected quote shows above the input until it is sent. A question that depends on the call ("this call") shows the call on the question once asked.
 - Selection menu by keyboard: Shift+arrows selects (a polite hint mentions Alt+A), Alt+A moves into the menu, ↑/↓ move, Escape returns focus.
+
+## Feedback v8 (built)
+
+- Escape (or Stop) while still thinking takes the question back: the empty turn is removed and the question returns to the input to edit or resend. Mid-answer, the partial answer stays and the input offers the question again.
+- Reopening the minimized assistant on a different page starts fresh with that page's suggestions (the pill's hint promised them); the conversation is kept under "All conversations" and resumes on its own page.

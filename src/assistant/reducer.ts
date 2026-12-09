@@ -19,6 +19,8 @@ export type Action =
   | { type: "event"; turnId: string; event: StreamEvent; now: number }
   | { type: "stop"; turnId: string; now: number }
   | { type: "fail"; turnId: string; now: number }
+  /** Take back a question stopped before any answer arrived; a conversation left empty goes too. */
+  | { type: "retract"; turnId: string; before: Pick<AssistantState, "conversations" | "currentId"> }
   | { type: "newConversation"; now: number }
   | { type: "openConversation"; id: string; now: number }
   | { type: "archiveConversation"; id: string; now: number }
@@ -126,6 +128,19 @@ export function reducer(state: AssistantState, action: Action): AssistantState {
       return updateTurn(state, action.turnId, (turn) =>
         isLive(turn) ? { ...turn, phase: "stopped", endedAt: action.now } : turn,
       );
+    case "retract": {
+      // As if never sent: back to the conversations as they were before the question (order, archive,
+      // the cap), which only the question changed. Only an answer with nothing in it can be taken back.
+      const turn = state.conversations.flatMap((conversation) => conversation.turns).find((candidate) => candidate.id === action.turnId);
+      if (!turn || turn.text || turn.artifact) return state;
+      const sourceStillExists = action.before.conversations.some((c) => c.turns.some((t) => t.id === state.activeSource?.turnId));
+      return {
+        ...state,
+        conversations: action.before.conversations,
+        currentId: action.before.currentId,
+        activeSource: sourceStillExists ? state.activeSource : null,
+      };
+    }
     case "fail":
       return updateTurn(state, action.turnId, (turn) =>
         isLive(turn) ? { ...turn, phase: "failed", endedAt: action.now } : turn,
