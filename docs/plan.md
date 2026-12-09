@@ -316,3 +316,7 @@ Steps:
 
 - Escape (or Stop) while still thinking takes the question back: the empty turn is removed and the question returns to the input to edit or resend. Mid-answer, the partial answer stays and the input offers the question again.
 - Reopening the minimized assistant on a different page starts fresh with that page's suggestions (the pill's hint promised them); the conversation is kept under "All conversations" and resumes on its own page.
+
+## Feedback v9 (built)
+
+- Minimized while answering: the pill shows the live step; when the answer finishes it shows "Answer ready · open to read" with a dot (or failed), announced once. Reopening an unread or running answer always resumes that conversation, on any page; the fresh-start rule only applies once it has been read. Step announcements are muted while minimized.

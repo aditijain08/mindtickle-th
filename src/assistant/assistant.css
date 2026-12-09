@@ -769,3 +769,19 @@
 }
 .turn-context svg { flex: none; width: 12px; height: 12px; }
 .turn-context:hover { color: var(--foreground); background: var(--muted); }
+
+/* ---------- The pill while an answer is under way, or waiting to be read ---------- */
+.composer-mark-wrap { position: relative; flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
+.composer-pulse {
+  width: 0.5rem; height: 0.5rem; border-radius: var(--radius-full); background: var(--accent);
+  animation: assistant-pulse 1.2s var(--ease-in-out) infinite;
+}
+.composer-mark-wrap[data-dot]::after {
+  content: ""; position: absolute; top: -2px; right: -3px; width: 7px; height: 7px;
+  border-radius: var(--radius-full); background: var(--accent); box-shadow: 0 0 0 2px var(--background);
+}
+.composer-mark-wrap[data-dot="failed"]::after { background: var(--destructive, #d92d20); }
+.assistant-composer[data-status="ready"] input::placeholder,
+.assistant-composer[data-status="failed"] input::placeholder { color: var(--foreground); font-weight: 500; }
+.assistant-composer[data-status="answering"] input::placeholder { color: var(--accent-muted-foreground, var(--text-secondary)); }
+@media (prefers-reduced-motion: reduce) { .composer-pulse { animation: none; } }

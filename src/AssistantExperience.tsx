@@ -68,6 +68,46 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
 
   const announce = (message: string) => setAnnouncement({ message, key: Date.now() });
 
+  // Minimized while answering: the answer keeps coming. One that finishes while minimized is "unseen"
+  // until Jordan opens the assistant: the pill says so (it never pops open by itself), it is announced,
+  // and reopening always brings back that conversation, on any page.
+  const [unseen, setUnseen] = useState<string | null>(null);
+  const watched = useRef<{ id?: string; live: boolean }>({ live: false });
+  useEffect(() => {
+    const before = watched.current;
+    watched.current = { id: lastTurn?.id, live: isAnswering };
+    if (!lastTurn || isOpen || before.id !== lastTurn.id || !before.live) return;
+    if (lastTurn.phase !== "done" && lastTurn.phase !== "failed") return;
+    setUnseen(lastTurn.id);
+    announce(
+      lastTurn.phase === "done"
+        ? `Answer ready for “${lastTurn.prompt}”. Open ${ASSISTANT_NAME} to read it.`
+        : `The answer to “${lastTurn.prompt}” failed. Open ${ASSISTANT_NAME} to try again.`,
+    );
+  }, [lastTurn?.id, lastTurn?.phase, isAnswering, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps -- announces on the change itself
+  // Read once opened; still "the answer Jordan came back for" (its follow-ups, not the page's) until minimized again.
+  const wasOpen = useRef(isOpen);
+  useEffect(() => {
+    if (wasOpen.current && !isOpen) setUnseen(null);
+    wasOpen.current = isOpen;
+  }, [isOpen]);
+  const cameBackFor = !!unseen && unseen === lastTurn?.id;
+  const hasUnseen = !isOpen && cameBackFor;
+  // What the pill says instead of the page hint while an answer is under way or waiting to be read.
+  const pillStatus =
+    isOpen || !lastTurn
+      ? undefined
+      : isAnswering
+        ? {
+            kind: "answering" as const,
+            text: `${lastTurn.phase === "streaming" ? "Writing the answer" : lastTurn.steps[lastTurn.steps.length - 1]?.label ?? "Thinking"}…`,
+          }
+        : hasUnseen
+          ? lastTurn.phase === "failed"
+            ? { kind: "failed" as const, text: "Answer failed · open to try again" }
+            : { kind: "ready" as const, text: "Answer ready · open to read" }
+          : undefined;
+
   // Tell the page when the assistant covers its lower part (a sheet, or the floating card), so it lands
   // a cited line near the top, above the assistant, instead of in the middle behind it.
   const isFloatingOpen = form === "inline" && !isNarrow;
@@ -404,7 +444,8 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
   const asked = new Set(
     turns.filter((turn) => !isPagePrompt(turn.prompt) || pageKey(turn.askedOn) === routeKey).map((turn) => turn.prompt),
   );
-  const movedPage = !!lastTurn && !isAnswering && pageKey(lastTurn.askedOn) !== routeKey;
+  // Moved on from the page the conversation is about (an answer still coming, or not yet read, doesn't count).
+  const movedPage = !!lastTurn && !isAnswering && !cameBackFor && pageKey(lastTurn.askedOn) !== routeKey;
   // Only offered through the input (there is no strip of page questions), so one is enough.
   const pagePrompts = movedPage ? startersFor(route).prompts.filter((prompt) => !asked.has(prompt)).slice(0, 1) : [];
   const suggestions = quote
@@ -528,6 +569,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
         isLive={isAnswering}
         hasConversation={!!conversation && !movedPage}
         hint={pageHint(route)}
+        status={pillStatus}
         suggestion={inputSuggestion}
         quote={isOpen ? quote : null}
         onRemoveQuote={() => {
@@ -562,7 +604,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
         }}
       />
 
-      <LiveRegion turn={lastTurn} extra={announcement} />
+      <LiveRegion turn={lastTurn} extra={announcement} brief={!isOpen} />
       <Tooltips />
       <SelectionAsk
         route={route}

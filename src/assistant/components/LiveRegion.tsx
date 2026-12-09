@@ -7,7 +7,8 @@ import type { Turn } from "../types";
  * status changes (thinking, each step, answer ready, stopped), never text chunks.
  * `extra` lets the experience announce its own changes, e.g. "Aria AI minimized".
  */
-export function LiveRegion({ turn, extra }: { turn: Turn | undefined; extra?: { message: string; key: number } }) {
+/** `brief`: the assistant is minimized; the experience announces the answer's end itself (once), so nothing here. */
+export function LiveRegion({ turn, extra, brief = false }: { turn: Turn | undefined; extra?: { message: string; key: number }; brief?: boolean }) {
   const [message, setMessage] = useState("");
   const seen = useRef<string | null>(null);
   const frame = useRef(0);
@@ -36,6 +37,7 @@ export function LiveRegion({ turn, extra }: { turn: Turn | undefined; extra?: { 
     // Do not announce what was already there on mount (a restored conversation).
     if (previous === null && turn.phase !== "thinking") return;
     if (previous === key) return;
+    if (brief) return;
     say(announcementFor(turn));
   }, [key]); // `key` captures the parts of `turn` that change the announcement
 

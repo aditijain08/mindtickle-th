@@ -11,6 +11,8 @@ type ComposerProps = {
   hasConversation: boolean;
   /** The collapsed hint for this page, e.g. "Ask Aria AI about this call". */
   hint: string;
+  /** Collapsed only: an answer under way, or finished and not yet read. Replaces the hint. */
+  status?: { kind: "answering" | "ready" | "failed"; text: string };
   /** A suggested question waiting in the empty input: Enter or send asks it; Tab, → or a click types it in to edit. */
   suggestion?: string;
   /** Text Jordan selected to ask about: shown as a chip above the input until the question is asked. */
@@ -33,7 +35,7 @@ const UNSUPPORTED = "Voice input isn't available in this browser. Type your ques
  * on focus); open, it stays where it was and the conversation card grows above it.
  */
 export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Composer(
-  { isOpen, isLive, hasConversation, hint, suggestion, quote, onRemoveQuote, restore, onAsk, onStop, onOpen, onAnnounce },
+  { isOpen, isLive, hasConversation, hint, status, suggestion, quote, onRemoveQuote, restore, onAsk, onStop, onOpen, onAnnounce },
   inputRef,
 ) {
   const [draft, setDraft] = useState("");
@@ -119,7 +121,7 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
     return () => window.clearTimeout(timer);
   }, [voiceNote]);
 
-  const placeholder = dictation.isListening ? "Listening…" : isOpen ? suggestion ?? `Ask ${ASSISTANT_NAME} anything` : hint;
+  const placeholder = dictation.isListening ? "Listening…" : isOpen ? suggestion ?? `Ask ${ASSISTANT_NAME} anything` : status?.text ?? hint;
 
   // Esc stops listening, or closes the voice note, and nothing else (from the input or the chip above it);
   // preventDefault tells the assistant's Escape rule to skip it.
@@ -149,7 +151,7 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
   const hintText = [
     quote ? `About the quote “${quote.text}”.` : "",
     offered ? `Suggested: ${offered}. Press Enter to ask it, or Tab to edit it first.` : "",
-    !isOpen && hasConversation ? "Press Enter to show the conversation." : "",
+    !isOpen && hasConversation ? (status?.kind === "ready" ? "Press Enter to read it." : "Press Enter to show the conversation.") : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -184,10 +186,17 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
       data-listening={dictation.isListening || undefined}
       data-has-draft={!isEmpty || undefined}
       data-offered={offered ? true : undefined}
+      data-status={!isOpen ? status?.kind : undefined}
       onSubmit={submit}
       onKeyDown={onEscape}
     >
-      <Icons.sparkles className="composer-mark" aria-hidden="true" />
+      <span className="composer-mark-wrap" data-dot={!isOpen && (status?.kind === "ready" || status?.kind === "failed") ? status.kind : undefined}>
+        {!isOpen && status?.kind === "answering" ? (
+          <span className="composer-pulse" aria-hidden="true" />
+        ) : (
+          <Icons.sparkles className="composer-mark" aria-hidden="true" />
+        )}
+      </span>
       <label className="sr-only" htmlFor="assistant-prompt">
         Ask {ASSISTANT_NAME}
       </label>
