@@ -183,11 +183,6 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
           {offered ? `Suggested: ${offered}. Press Enter to ask it, or Right Arrow to edit it first.` : "Press Enter to show the conversation."}
         </span>
       ) : null}
-      {offered ? (
-        <kbd className="composer-tab-hint" aria-hidden="true" title="Press → to edit the suggestion">
-          →
-        </kbd>
-      ) : null}
       {voiceNote ? (
         <div className="voice-note" role="note">
           <p>{voiceNote}</p>

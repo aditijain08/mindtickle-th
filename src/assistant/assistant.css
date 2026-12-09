@@ -65,6 +65,8 @@
   padding: 1.25rem 1.25rem 1.5rem;
 }
 .assistant-thread:focus-visible { outline-offset: -2px; }
+/* Turns never shrink: a shrunk turn lets its content spill past it, which loses the space below the last one. */
+.assistant-thread > * { flex-shrink: 0; }
 
 .turn { display: flex; flex-direction: column; gap: 0.875rem; }
 .turn-question { display: flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; }
@@ -160,11 +162,6 @@
 .assistant-composer[data-offered]:not(:hover):not(:focus-within) .icon-button.primary { background: var(--muted); color: var(--text-secondary); }
 .assistant-composer[data-offered] .icon-button.primary { transition: background var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .assistant-composer[data-offered] .icon-button.primary { transition: none; } }
-/* "→" beside a suggestion waiting in the input: type it in to edit. */
-.composer-tab-hint {
-  flex: none; padding: 0.0625rem 0.375rem; border: 1px solid var(--border); border-radius: var(--radius-sm);
-  font: inherit; font-size: 0.6875rem; color: var(--text-secondary); background: var(--surface);
-}
 
 /* Collapsed and idle: a slim pill, just the mark and this page's hint. Its buttons come back
  * on focus, with a draft, or while listening. */
