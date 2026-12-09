@@ -1,4 +1,5 @@
 import { Icons } from "../../icons";
+import { ASSISTANT_NAME } from "../brand";
 import type { Form } from "../types";
 
 type SurfaceHeaderProps = {
@@ -51,7 +52,7 @@ export function SurfaceHeader({
         {isPanel ? <Icons.panelBottom data-icon="inline-only" /> : <Icons.panelRight data-icon="inline-only" />}
       </button>
       {isPanel ? null : (
-        <button className="icon-button" type="button" aria-label="Minimize assistant" title="Minimize" onClick={onClose}>
+        <button className="icon-button" type="button" aria-label={`Minimize ${ASSISTANT_NAME}`} title="Minimize" onClick={onClose}>
           <Icons.minimize data-icon="inline-only" />
         </button>
       )}

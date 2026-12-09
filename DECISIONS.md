@@ -8,7 +8,7 @@ Area 4 is required. I went deep on **area 2, the wait**, and **area 3, checking 
 
 ## Form
 
-Collapsed, the assistant is a slim pill whose hint follows the page ("Ask about Brookfield · Initial discovery"). It grows into a floating card, and moves into a **resizable side panel** when an answer points into the product: opening a source highlights that line on the call, beside the same conversation. The panel has no separate view and no close button; it docks back to floating or is resized. The next question waits in the input, ready to send; chips appear only when there is a choice. On phones it becomes a **bottom sheet**. At half height, the cited line stays visible above it.
+The assistant is called **Aria AI**, set in one place (`brand.ts`) so each customer can name it. Collapsed, it is a slim pill whose hint follows the page ("Ask Aria AI about this call"). It grows into a floating card, and moves into a **resizable side panel** when an answer points into the product: opening a source highlights that line on the call, beside the same conversation. The panel has no separate view and no close button; it docks back to floating or is resized. The next question waits in the input, ready to send; chips appear only when there is a choice. On phones it becomes a **bottom sheet**. At half height, the cited line stays visible above it.
 
 ## A decision I'm proud of
 

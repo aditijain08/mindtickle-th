@@ -288,3 +288,9 @@ Steps:
 - Floating and side panel are the same experience. No page-question strip in either. Opening a source keeps the card floating if the line lands visibly above it; otherwise the conversation docks beside the page.
 - Clicking a suggestion in the input makes it editable (selected); send lights up on hover.
 - The floating card's × is now Minimize. No "Asked on …" line above questions. "Pick up where you left off" removed (past conversations are under "All conversations").
+
+## Feedback v5 (built)
+
+- The assistant is named **Aria AI**. The name is one setting (`src/assistant/brand.ts`, `ASSISTANT_NAME`), so a customer can rename it. The header, input hints, labels and screen-reader announcements all use it.
+- Voice: answer first, cite the line, say when unsure, end with one next step.
+- Hints are short so the pill never truncates: "Ask Aria AI about this call", "… about your team".

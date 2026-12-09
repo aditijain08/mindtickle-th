@@ -1,13 +1,14 @@
 import { forwardRef, useEffect, useRef, useState, type FormEvent } from "react";
 import { useDictation, type DictationEvent } from "../useDictation";
 import { Icons } from "../../icons";
+import { ASSISTANT_NAME } from "../brand";
 
 type ComposerProps = {
   isOpen: boolean;
   isLive: boolean;
   /** There is a current conversation (Enter on the empty, collapsed input brings it back). */
   hasConversation: boolean;
-  /** The collapsed hint for this page, e.g. "Ask about Brookfield · Initial discovery". */
+  /** The collapsed hint for this page, e.g. "Ask Aria AI about this call". */
   hint: string;
   /** A suggested question waiting in the empty input: Enter or send asks it; a click (or →) types it in to edit. */
   suggestion?: string;
@@ -19,7 +20,7 @@ type ComposerProps = {
   onAnnounce: (message: string) => void;
 };
 
-const UNSUPPORTED = "Voice input isn't available in this browser. Type your question, or open Aria in Chrome or Safari.";
+const UNSUPPORTED = "Voice input isn't available in this browser. Type your question, or open this page in Chrome or Safari.";
 
 /**
  * The input. It is always mounted: collapsed it is a slim pill (its buttons appear
@@ -98,7 +99,7 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
     return () => window.clearTimeout(timer);
   }, [voiceNote]);
 
-  const placeholder = dictation.isListening ? "Listening…" : isOpen ? suggestion ?? "Ask anything" : hint;
+  const placeholder = dictation.isListening ? "Listening…" : isOpen ? suggestion ?? `Ask ${ASSISTANT_NAME} anything` : hint;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -115,7 +116,6 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
   return (
     <form
       className="assistant-composer"
-      aria-label="AI Assistant"
       data-listening={dictation.isListening || undefined}
       data-has-draft={!isEmpty || undefined}
       data-offered={offered ? true : undefined}
@@ -135,7 +135,7 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
     >
       <Icons.sparkles className="composer-mark" aria-hidden="true" />
       <label className="sr-only" htmlFor="assistant-prompt">
-        Ask AI Assistant
+        Ask {ASSISTANT_NAME}
       </label>
       <input
         id="assistant-prompt"
@@ -210,7 +210,7 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
         <button
           className="icon-button primary"
           type="submit"
-          aria-label={offered ? `Ask: ${offered}` : "Ask AI Assistant"}
+          aria-label={offered ? `Ask: ${offered}` : `Ask ${ASSISTANT_NAME}`}
           disabled={isEmpty && !offered}
         >
           <Icons.arrowUp data-icon="inline-only" />

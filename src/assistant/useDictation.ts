@@ -28,7 +28,7 @@ const ERRORS: Record<string, string> = {
   "service-not-allowed": "Microphone access is blocked. Allow it in your browser's site settings to dictate.",
   "no-speech": "I didn't hear anything. Try again when you're ready.",
   "audio-capture": "No microphone was found.",
-  network: "This browser can't reach a speech service, so voice input won't work here. Type your question, or open Aria in Chrome or Safari.",
+  network: "Voice input couldn't reach its speech service. Check your connection and try again, or type your question. Some browsers, like Arc and Brave, don't support it.",
 };
 
 export type DictationEvent =

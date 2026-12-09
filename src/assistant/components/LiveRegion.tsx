@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { ASSISTANT_NAME } from "../brand";
 import type { Turn } from "../types";
 
 /**
  * The one place the assistant speaks to assistive technology. It announces
  * status changes (thinking, each step, answer ready, stopped), never text chunks.
- * `extra` lets the experience announce its own changes, e.g. "Assistant minimized".
+ * `extra` lets the experience announce its own changes, e.g. "Aria AI minimized".
  */
 export function LiveRegion({ turn, extra }: { turn: Turn | undefined; extra?: { message: string; key: number } }) {
   const [message, setMessage] = useState("");
@@ -46,9 +47,9 @@ export function LiveRegion({ turn, extra }: { turn: Turn | undefined; extra?: { 
 function announcementFor(turn: Turn): string {
   switch (turn.phase) {
     case "thinking":
-      return turn.steps.length === 0 ? "Thinking" : turn.steps[turn.steps.length - 1].label;
+      return turn.steps.length === 0 ? `${ASSISTANT_NAME} is thinking` : turn.steps[turn.steps.length - 1].label;
     case "streaming":
-      return "Writing the answer";
+      return `${ASSISTANT_NAME} is writing the answer`;
     case "done": {
       const artifact = turn.artifact;
       const extra =

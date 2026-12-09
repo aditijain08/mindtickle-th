@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { ASSISTANT_NAME } from "../brand";
 
 export const PANEL_WIDTH = { min: 320, default: 400, max: 640 } as const;
 const STORAGE_KEY = "aria.assistant.panelWidth";
@@ -115,7 +116,7 @@ export function PanelResizer({ width, max, onResize, onCommit }: PanelResizerPro
       role="separator"
       tabIndex={0}
       aria-orientation="vertical"
-      aria-label="Resize assistant panel"
+      aria-label={`Resize ${ASSISTANT_NAME} panel`}
       aria-controls="assistant-surface"
       aria-valuemin={PANEL_WIDTH.min}
       aria-valuemax={max}

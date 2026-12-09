@@ -2,6 +2,7 @@ import { findCall } from "../../mock/calls";
 import { PAGE_PROMPTS } from "../../mock/pageAnswers";
 import { PROMPTS } from "../../mock/streamAnswer";
 import type { Route } from "../shell/router";
+import { ASSISTANT_NAME } from "./brand";
 
 /** What the assistant offers before the first question, for the page Jordan is on. Every prompt has an answer. */
 export function startersFor(route: Route): { lead: string; prompts: string[] } {
@@ -33,14 +34,13 @@ export function pageKey(route: Route): string {
 /** The collapsed input's hint: what Jordan can ask about on this page. */
 export function pageHint(route: Route): string {
   switch (route.name) {
-    case "call": {
-      const call = findCall(route.id);
-      return call ? `Ask about ${call.title}` : "Ask about this call";
-    }
+    case "call":
+      // The call's title is on the page, and repeating it makes the pill truncate.
+      return `Ask ${ASSISTANT_NAME} about this call`;
     case "calls":
-      return "Ask about Marcus's calls";
+      return `Ask ${ASSISTANT_NAME} about Marcus's calls`;
     case "home":
-      return "Ask about your team, calls or deals";
+      return `Ask ${ASSISTANT_NAME} about your team`;
   }
 }
 

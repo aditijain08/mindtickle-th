@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useAssistantActions, useAssistantState } from "./assistant/AssistantProvider";
+import { ASSISTANT_NAME } from "./assistant/brand";
 import { Composer } from "./assistant/components/Composer";
 import { ConversationList } from "./assistant/components/ConversationList";
 import { LiveRegion } from "./assistant/components/LiveRegion";
@@ -128,13 +129,13 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     setSheetSize("full");
     setView("thread");
     inputRef.current?.focus({ preventScroll: true });
-    announce("Assistant minimized. Your conversation is kept.");
+    announce(`${ASSISTANT_NAME} minimized. Your conversation is kept.`);
   }
 
   function toggleForm() {
     const next: Form = isPanel ? "inline" : "panel";
     actions.setForm(next);
-    announce(next === "panel" ? "Assistant moved beside the page." : "Assistant is floating again.");
+    announce(next === "panel" ? `${ASSISTANT_NAME} moved beside the page.` : `${ASSISTANT_NAME} is floating again.`);
   }
 
   /**
@@ -148,7 +149,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     const moment = moments[index];
     if (isNarrow) {
       setSheetSize("half");
-      announce("Showing the call above. The assistant is at half height.");
+      announce(`Showing the call above. ${ASSISTANT_NAME} is at half height.`);
     } else if (form === "inline" && moment) {
       const alreadyThere = route.name === "call" && route.id === moment.callId && route.t === moment.timestamp;
       if (alreadyThere) {
@@ -164,7 +165,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
 
   function dockForLine(row: HTMLElement) {
     actions.setForm("panel");
-    announce("Assistant moved beside the page so the line stays visible.");
+    announce(`${ASSISTANT_NAME} moved beside the page so the line stays visible.`);
     // With the card gone, the line belongs in the middle again, not pinned to the top.
     requestAnimationFrame(() => row.scrollIntoView({ block: "center", behavior: scrollBehavior(prefersReducedMotion()) }));
   }
@@ -272,7 +273,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
 
   function shrinkSheet() {
     setSheetSize("half");
-    announce("Assistant at half height.");
+    announce(`${ASSISTANT_NAME} at half height.`);
   }
 
   // A half sheet sits over the page while focus is often on the page (e.g. on the cited line), so Escape
@@ -369,7 +370,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
         <button
           className="sheet-handle"
           type="button"
-          aria-label={sheetSize === "full" ? "Shrink assistant to half height" : "Expand assistant to full height"}
+          aria-label={sheetSize === "full" ? `Shrink ${ASSISTANT_NAME} to half height` : `Expand ${ASSISTANT_NAME} to full height`}
           onClick={() => setSheetSize((size) => (size === "full" ? "half" : "full"))}
         >
           <span aria-hidden="true" />
@@ -383,7 +384,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
       >
         <div className="assistant-surface-inner">
           <SurfaceHeader
-            title={shownView === "list" ? "Conversations" : conversation?.title ?? "AI Assistant"}
+            title={shownView === "list" ? "Conversations" : conversation?.title ?? ASSISTANT_NAME}
             form={form}
             view={shownView}
             hasConversations={conversations.length > 0}
