@@ -8,7 +8,7 @@ Area 4 is required. I went deep on **area 2, the wait**, and **area 3, checking 
 
 ## Form
 
-The assistant is called **Aria AI**, set in one place (`brand.ts`) so each customer can name it. Collapsed, it is a slim pill whose hint follows the page ("Ask Aria AI about this call"). It grows into a floating card, and moves into a **resizable side panel** when an answer points into the product: opening a source highlights that line on the call, beside the same conversation. The panel has no separate view and no close button; it docks back to floating or is resized. The next question waits in the input: Enter sends it, Tab makes it editable. A chip above the input shows what the question is about (this call, or a selected quote); remove it to ask about everything. Selecting text anywhere on the page offers "Ask Aria AI" and questions about that line. On phones it becomes a **bottom sheet**. At half height, the cited line stays visible above it.
+**Aria AI** (named in `brand.ts`, so each customer can rename it) is a slim pill whose hint follows the page. It opens into one floating card, and docks into a resizable **side panel** only when a cited line would be hidden behind the card. Same conversation, no close button. On phones it is a **bottom sheet**; at half height the cited line stays visible. Suggestions wait in the input (Enter sends, Tab edits). Selecting page text offers "Ask Aria AI".
 
 ## A decision I'm proud of
 
@@ -16,9 +16,16 @@ The wait reads like thinking, not loading. Each step ticks off with a timer, and
 
 ## Escape and focus
 
-Escape does one step per press, innermost first: close the feedback dialog or dictation; stop a streaming answer; leave the list; shrink a full sheet; collapse the floating card; in the side panel, return focus to the page. It never deletes a conversation.
+One step per press, innermost first, never deleting anything: tooltip, dialog, dictation or selection menu; then a streaming answer stops; then the list closes. Then:
 
-After asking, focus stays in the input. A source chip focuses the cited line. The full sheet traps Tab and makes the page `inert`. One polite live region announces status, never text chunks.
+| Form | Escape | Focus |
+| --- | --- | --- |
+| Pill | — | Click or Enter reopens the conversation |
+| Floating | Minimizes; conversation kept | Stays in the input |
+| Panel | Focus to the page (cited line, else heading); panel stays | Docking doesn't move focus; it's announced |
+| Sheet | Full → half → pill | Full is modal: page `inert`, Tab trapped |
+
+After asking, focus stays in the input; a source focuses its cited line. One polite live region announces status, never text chunks. Motion is reduced-motion first: a fade and a static edge by default; the morph into the panel only for `no-preference`.
 
 ## What I threw away
 

@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from "react";
 import { Icons } from "../../icons";
+import { href } from "../../shell/router";
 import { sourcesOf } from "../citations";
 import { isLive } from "../reducer";
 import type { EvidenceSource, Feedback, Turn } from "../types";
@@ -47,6 +48,13 @@ export function TurnView({ turn, isLatest, onAsk, onOpenSource, onFeedback, inpu
             <span className="turn-quote-meta">{turn.context.label}</span>
           </blockquote>
         ) : null}
+        {turn.context?.kind === "call" && dependsOnCall(turn.prompt) ? (
+          <a className="turn-context" href={href({ name: "call", id: turn.context.callId })} data-tooltip="Open the call">
+            <Icons.phone aria-hidden="true" />
+            <span className="sr-only">About the call </span>
+            {turn.context.label}
+          </a>
+        ) : null}
         <p className="turn-prompt" id={promptId}>
           <span className="sr-only">You asked: </span>
           {turn.prompt}
@@ -93,4 +101,9 @@ export function TurnView({ turn, isLatest, onAsk, onOpenSource, onFeedback, inpu
       </div>
     </article>
   );
+}
+
+/** A question that only makes sense with the call it was asked on ("How did this call end?"). */
+function dependsOnCall(prompt: string): boolean {
+  return /\b(this|the) (call|meeting|conversation)\b|\bon this\b/i.test(prompt);
 }

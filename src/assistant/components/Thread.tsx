@@ -96,6 +96,8 @@ export function Thread({ turns, isOpen, onAsk, onOpenSource, onFeedback, inputSu
         tabIndex={0}
         aria-label="Conversation"
         onScroll={measureMoreBelow}
+        // The finished answer gives back its unused room (CSS transition): re-check "More below" after.
+        onTransitionEnd={measureMoreBelow}
       >
         {turns.map((turn, index) => {
           const previous = turns[index - 1];

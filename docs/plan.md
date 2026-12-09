@@ -303,3 +303,11 @@ Steps:
 - **Context above the input** (Linear-style): on a call page a chip names the call; × asks about everything instead, "+ This call" brings it back. It resets when the page changes. Alternatives considered: naming the call in the header under the title; an @-mention to pick any call; leading the answer with the call's name.
 - **Tooltips** on every assistant icon: after a short hover, or straight away on keyboard focus; Esc closes the tooltip only. Shortcut keys are shown (Enter, Esc, Alt A).
 - Call page starter: "How did Marcus do on this call?", answered from that call.
+
+## Feedback v7 (built)
+
+- Panel move designed reduced-motion first: fade in place plus a static edge by default; morph, slide and glow only for `no-preference`.
+- Floating and open is one card (conversation + input in a single box).
+- The space under the last message: 3rem floating, 4.5rem in the panel. A finished answer gives back the room it didn't use, so short answers don't leave a screen of white.
+- No permanent call chip. A selected quote shows above the input until it is sent. A question that depends on the call ("this call") shows the call on the question once asked.
+- Selection menu by keyboard: Shift+arrows selects (a polite hint mentions Alt+A), Alt+A moves into the menu, ↑/↓ move, Escape returns focus.

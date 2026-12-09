@@ -103,18 +103,14 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     if (moment && !(route.name === "call" && route.id === moment.callId)) actions.clearSource();
   }, [routeKey]); // keyed on the page only, on purpose
 
-  // What the next question is about. On a call page, that call (Jordan can remove it to ask about everything,
-  // until they leave the page). Text selected on the page replaces it until the question is asked.
+  // What the next question is about. On a call page, that call, implicitly: it is shown on the question
+  // once asked (when the question depends on it), not as a permanent chip. Text Jordan selects on the page
+  // is an explicit choice, so it shows above the input until the question is asked (or it is removed).
   const [quote, setQuote] = useState<Extract<AskContext, { kind: "quote" }> | null>(null);
-  const [callRemovedOn, setCallRemovedOn] = useState<string | null>(null);
   const call = route.name === "call" ? findCall(route.id) : undefined;
   const callContext: AskContext | null = call ? { kind: "call", callId: call.id, label: call.title } : null;
-  const callRemoved = callRemovedOn === routeKey;
-  const context: AskContext | null = quote ?? (callRemoved ? null : callContext);
-  useEffect(() => {
-    setQuote(null);
-    setCallRemovedOn(null);
-  }, [routeKey]);
+  const context: AskContext | null = quote ?? callContext;
+  useEffect(() => setQuote(null), [routeKey]);
 
   // Panel width: Jordan's choice is kept as chosen (and remembered); what is shown is that choice
   // within what the window and sidebar allow right now, so a narrow moment never loses it.
@@ -386,18 +382,16 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
   // What to suggest next. Before the first question: questions about this page. After moving to another page
   // mid-conversation: questions about the new page (until Jordan asks from it). Otherwise: the answer's follow-ups.
   // A question about "this call" is new on each call; any other question, once asked, is asked.
-  // With the call chip removed, suggest questions about everything rather than "this call".
-  const suggestFor: Route = callRemoved && !quote ? { name: "calls" } : route;
   const asked = new Set(
     turns.filter((turn) => !isPagePrompt(turn.prompt) || pageKey(turn.askedOn) === routeKey).map((turn) => turn.prompt),
   );
   const movedPage = !!lastTurn && !isAnswering && pageKey(lastTurn.askedOn) !== routeKey;
   // Only offered through the input (there is no strip of page questions), so one is enough.
-  const pagePrompts = movedPage ? startersFor(suggestFor).prompts.filter((prompt) => !asked.has(prompt)).slice(0, 1) : [];
+  const pagePrompts = movedPage ? startersFor(route).prompts.filter((prompt) => !asked.has(prompt)).slice(0, 1) : [];
   const suggestions = quote
     ? quotePrompts(quote)
     : !conversation
-    ? startersFor(suggestFor).prompts
+    ? startersFor(route).prompts
     : pagePrompts.length > 0
       ? pagePrompts
       : lastTurn?.phase === "done"
@@ -502,7 +496,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
               />
             </div>
           ) : shownView === "thread" ? (
-            <ZeroState route={suggestFor} onAsk={(prompt) => ask(prompt)} />
+            <ZeroState route={route} onAsk={(prompt) => ask(prompt)} />
           ) : null}
         </div>
       </section>
@@ -514,16 +508,10 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
         hasConversation={!!conversation}
         hint={pageHint(route)}
         suggestion={inputSuggestion}
-        context={isOpen ? context : null}
-        contextOffer={callRemoved && !quote ? callContext : null}
-        onClearContext={() => {
-          if (quote) setQuote(null);
-          else setCallRemovedOn(routeKey);
-          announce(quote ? "Quote removed." : `Asking about all calls, not just ${call?.title ?? "this call"}.`);
-        }}
-        onAddContext={() => {
-          setCallRemovedOn(null);
-          announce(`Asking about ${call?.title ?? "this call"}.`);
+        quote={isOpen ? quote : null}
+        onRemoveQuote={() => {
+          setQuote(null);
+          announce("Quote removed.");
         }}
         onAnnounce={announce}
         onAsk={ask}
@@ -537,6 +525,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
           if (reason === "focus" && conversation) return;
           actions.setForm("inline");
           if (reason === "click") inputRef.current?.focus({ preventScroll: true });
+          if (conversation) announce(`Showing your conversation, “${conversation.title}”.`);
         }}
       />
 

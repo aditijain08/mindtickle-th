@@ -18,12 +18,15 @@ type SelectionAskProps = {
 };
 
 const MAX_QUOTE = 280;
+const SELECTION_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"]);
 
 /**
  * Select text anywhere on the page and a small menu offers to ask about it:
  * "Ask Aria AI" (the quote goes above the input) and, for a transcript line,
- * questions about that moment. Keyboard: select with Shift+arrows, then
- * Alt+A attaches the selection. The menu never covers the selection.
+ * questions about that moment. The menu sits under the selection, never over it.
+ * Keyboard: select with Shift+arrows (a polite hint says what to press), Alt+A
+ * moves focus into the menu, ↑/↓ or Tab move through it, Enter chooses, and
+ * Escape closes it and returns focus to where it was.
  */
 export function SelectionAsk({ route, onAsk, onAttach }: SelectionAskProps) {
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -33,8 +36,17 @@ export function SelectionAsk({ route, onAsk, onAttach }: SelectionAskProps) {
   routeRef.current = route;
   const quoteRef = useRef(quote);
   quoteRef.current = quote;
+  const [keyboardHint, setKeyboardHint] = useState("");
+  const returnFocus = useRef<HTMLElement | null>(null);
   const onAttachRef = useRef(onAttach);
   onAttachRef.current = onAttach;
+
+  // Closing the menu, however it happens, also drops the keyboard hint and the saved focus.
+  const clear = () => {
+    setQuote(null);
+    setKeyboardHint("");
+    returnFocus.current = null;
+  };
 
   useEffect(() => {
     const read = () => {
@@ -45,7 +57,7 @@ export function SelectionAsk({ route, onAsk, onAttach }: SelectionAskProps) {
     const onPointerDown = (event: PointerEvent) => {
       if (event.target instanceof Element && event.target.closest(".selection-ask")) return;
       pointerDown.current = true;
-      setQuote(null);
+      clear();
     };
     const onPointerUp = () => {
       if (!pointerDown.current) return;
@@ -53,21 +65,27 @@ export function SelectionAsk({ route, onAsk, onAttach }: SelectionAskProps) {
       // After the browser settles the selection (a click inside a selection clears it on pointerup).
       requestAnimationFrame(read);
     };
+    // Shift with an arrow, Home or End: a keyboard selection. (Not Shift+Tab, or capitals typed in a field.)
     const onKeyUp = (event: KeyboardEvent) => {
-      if (event.shiftKey || event.key === "Shift") read();
+      if (!event.shiftKey || !SELECTION_KEYS.has(event.key)) return;
+      const result = readSelection(routeRef.current);
+      setQuote(result?.quote ?? null);
+      setRect(result?.rect ?? null);
+      setKeyboardHint(result ? `Text selected. Press Alt+A to ask ${ASSISTANT_NAME} about it.` : "");
     };
     const onSelectionChange = () => {
-      if (!pointerDown.current && window.getSelection()?.isCollapsed) setQuote(null);
+      if (!pointerDown.current && window.getSelection()?.isCollapsed) clear();
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && quoteRef.current) {
         event.preventDefault(); // one step per press: the assistant's Escape rule skips this one
-        setQuote(null);
+        clear();
         return;
       }
       if (event.altKey && event.code === "KeyA" && quoteRef.current) {
         event.preventDefault();
-        attach(quoteRef.current);
+        returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        document.querySelector<HTMLElement>(".selection-ask button")?.focus();
       }
     };
     const onMove = () => {
@@ -94,11 +112,28 @@ export function SelectionAsk({ route, onAsk, onAttach }: SelectionAskProps) {
   }, []);
 
   // A new page: whatever was selected is gone.
-  useEffect(() => setQuote(null), [route]);
+  useEffect(clear, [route]);
 
   function done() {
     window.getSelection()?.removeAllRanges();
-    setQuote(null);
+    clear();
+  }
+
+  // Inside the menu: ↑/↓ move between choices; Escape closes it and goes back to where focus was.
+  function onMenuKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    const buttons = [...event.currentTarget.querySelectorAll<HTMLElement>("button")];
+    const index = buttons.indexOf(document.activeElement as HTMLElement);
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      buttons[(index + step + buttons.length) % buttons.length]?.focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.nativeEvent.stopImmediatePropagation();
+      const back = returnFocus.current?.isConnected ? returnFocus.current : document.getElementById("page-title");
+      clear();
+      back?.focus({ preventScroll: true });
+    }
   }
   function attach(selected: Quote) {
     done();
@@ -119,14 +154,26 @@ export function SelectionAsk({ route, onAsk, onAttach }: SelectionAskProps) {
     setPosition({ top, left });
   }, [quote, rect]);
 
-  if (!quote) return null;
+  // The hint's live region is always mounted, so changing its text is announced.
+  const hint = createPortal(
+    <span className="sr-only" role="status" aria-live="polite">
+      {quote ? keyboardHint : ""}
+    </span>,
+    document.body,
+  );
+  if (!quote) return hint;
   const prompts = quotePrompts(quote);
-  return createPortal(
+  return (
+    <>
+    {hint}
+    {createPortal(
     <div
       ref={menuRef}
       className="selection-ask"
       role="toolbar"
+      aria-orientation="vertical"
       aria-label={`Ask ${ASSISTANT_NAME} about the selection`}
+      onKeyDown={onMenuKeyDown}
       style={position ?? { visibility: "hidden", top: 0, left: 0 }}
       // Keep the page's selection while choosing.
       onPointerDown={(event) => event.preventDefault()}
@@ -135,7 +182,6 @@ export function SelectionAsk({ route, onAsk, onAttach }: SelectionAskProps) {
         type="button"
         className="selection-ask-main"
         data-tooltip="Write your own question about it"
-        data-tooltip-key="Alt A"
         onClick={() => attach(quote)}
       >
         <Icons.sparkles aria-hidden="true" />
@@ -160,6 +206,8 @@ export function SelectionAsk({ route, onAsk, onAttach }: SelectionAskProps) {
       ) : null}
     </div>,
     document.body,
+    )}
+    </>
   );
 }
 
