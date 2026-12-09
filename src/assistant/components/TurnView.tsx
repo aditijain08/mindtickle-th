@@ -1,4 +1,4 @@
-import { useId, useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import { Icons } from "../../icons";
 import { sourcesOf } from "../citations";
 import { isLive } from "../reducer";
@@ -8,7 +8,7 @@ import type { Route } from "../../shell/router";
 import { AnswerFeedback } from "./AnswerFeedback";
 import { AnswerText } from "./AnswerText";
 import { ArtifactView } from "./ArtifactView";
-import { SourcesStrip } from "./SourcesStrip";
+import { SourcesList, SourcesToggle } from "./SourcesStrip";
 import { Suggestions } from "./Suggestions";
 import { ThinkingTrail } from "./ThinkingTrail";
 
@@ -29,6 +29,14 @@ export function TurnView({ turn, isLatest, onAsk, onOpenSource, onFeedback }: Tu
   const askedOnPage = turn.askedOn.name !== "home";
   const moments = useMemo(() => sourcesOf(turn.artifact), [turn.artifact]);
   const openSource = (list: EvidenceSource[], index: number) => onOpenSource(turn.id, list, index);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const sourcesId = useId();
+  const hasSources = !!turn.artifact && !isLive(turn) && moments.length > 0;
+  const canRate = turn.phase === "done";
+  const sourceList =
+    hasSources && sourcesOpen && turn.artifact ? (
+      <SourcesList artifact={turn.artifact} moments={moments} id={sourcesId} onOpenSource={openSource} />
+    ) : null;
 
   return (
     <article className="turn" aria-labelledby={promptId} data-phase={turn.phase} data-latest={isLatest || undefined}>
@@ -43,9 +51,6 @@ export function TurnView({ turn, isLatest, onAsk, onOpenSource, onFeedback }: Tu
         <ThinkingTrail turn={turn} />
         <AnswerText text={turn.text} />
         {turn.artifact ? <ArtifactView turnId={turn.id} artifact={turn.artifact} moments={moments} onOpenSource={openSource} /> : null}
-        {turn.artifact && !isLive(turn) ? (
-          <SourcesStrip artifact={turn.artifact} moments={moments} onOpenSource={openSource} />
-        ) : null}
         {turn.phase === "stopped" && turn.text ? <p className="turn-note">Stopped. The answer above is incomplete.</p> : null}
         {turn.phase === "failed" ? <p className="turn-note" data-tone="error">Something went wrong.</p> : null}
         {isLatest && (turn.phase === "stopped" || turn.phase === "failed") ? (
@@ -54,8 +59,27 @@ export function TurnView({ turn, isLatest, onAsk, onOpenSource, onFeedback }: Tu
             Ask again
           </button>
         ) : null}
-        {turn.phase === "done" ? (
-          <AnswerFeedback feedback={turn.feedback} onChange={(feedback) => onFeedback(turn.id, feedback)} />
+        {/* One line under the answer: its sources on the left, the rating on the right. What either
+            opens (the source list, the "what went wrong" form) wraps onto its own line below. */}
+        {hasSources || canRate ? (
+          <div className="turn-footer">
+            {hasSources && turn.artifact ? (
+              <SourcesToggle
+                artifact={turn.artifact}
+                moments={moments}
+                isOpen={sourcesOpen}
+                listId={sourcesId}
+                onToggle={() => setSourcesOpen((open) => !open)}
+              />
+            ) : null}
+            {canRate ? (
+              <AnswerFeedback feedback={turn.feedback} onChange={(feedback) => onFeedback(turn.id, feedback)}>
+                {sourceList}
+              </AnswerFeedback>
+            ) : (
+              sourceList
+            )}
+          </div>
         ) : null}
         {isLatest && turn.phase === "done" ? <Suggestions items={turn.suggestions} onAsk={onAsk} /> : null}
       </div>

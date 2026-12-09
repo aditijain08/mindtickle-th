@@ -1,8 +1,10 @@
+import type { ReactNode } from "react";
 import { Icons } from "../../icons";
 import type { Form } from "../types";
 
 type SurfaceHeaderProps = {
-  title: string;
+  /** Text, or a control such as the call picker. */
+  title: ReactNode;
   form: Form;
   /** The conversation (or the zero state), the list of all conversations, or the call beside it. */
   view: "thread" | "list" | "call";

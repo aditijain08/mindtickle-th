@@ -1,10 +1,12 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Icons } from "../../icons";
 import { FEEDBACK_REASONS, type Feedback, type FeedbackReason } from "../types";
 
 type AnswerFeedbackProps = {
   feedback?: Feedback;
   onChange: (feedback: Feedback | null) => void;
+  /** Shown under the rating line, above the form (e.g. the answer's source list). */
+  children?: ReactNode;
 };
 
 /**
@@ -13,7 +15,7 @@ type AnswerFeedbackProps = {
  * 👎. Pressing 👎 again reopens the form with what was sent, where the rating
  * can also be removed. A second 👍 withdraws a 👍 (it carries no details).
  */
-export function AnswerFeedback({ feedback, onChange }: AnswerFeedbackProps) {
+export function AnswerFeedback({ feedback, onChange, children }: AnswerFeedbackProps) {
   const [isAsking, setIsAsking] = useState(false);
   const downRef = useRef<HTMLButtonElement>(null);
   const rating = feedback?.rating;
@@ -41,7 +43,7 @@ export function AnswerFeedback({ feedback, onChange }: AnswerFeedbackProps) {
   }
 
   return (
-    <div className="answer-feedback">
+    <>
       <div className="feedback-buttons" role="group" aria-label="Rate this answer">
         <button
           className="icon-button feedback-button"
@@ -71,8 +73,9 @@ export function AnswerFeedback({ feedback, onChange }: AnswerFeedbackProps) {
           </span>
         ) : null}
       </div>
+      {children}
       {isAsking ? <FeedbackForm initial={feedback} onDone={finish} /> : null}
-    </div>
+    </>
   );
 }
 

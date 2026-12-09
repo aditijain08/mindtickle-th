@@ -15,24 +15,29 @@ type ConversationListProps = {
 };
 
 /**
- * All conversations, in two sections: Active, and Archived (only when something
- * is archived). Each row opens its conversation and has archive (or restore) and
- * delete; delete asks first, inline. Focus never drops to <body>: after a row
- * leaves its section, the next row (or the previous, or the section heading) is focused.
+ * All conversations, in two collapsible sections: Active (open to start) and
+ * Archived (closed to start). A section only exists while it has conversations.
+ * Each row opens its conversation and has archive (or restore) and delete;
+ * delete is immediate. Focus never drops to <body>: after a row leaves its
+ * section, the next row (or the previous, or a section toggle) is focused.
  */
 export function ConversationList({ conversations, currentId, onOpen, onArchive, onRestore, onDelete }: ConversationListProps) {
   const listRef = useRef<HTMLDivElement>(null);
-  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  // Active starts open, Archived closed, unless the open conversation is archived (so its row can take focus).
+  const [expanded, setExpanded] = useState<Record<Section, boolean>>(() => ({
+    active: true,
+    archived: conversations.some((conversation) => conversation.id === currentId && conversation.archivedAt !== undefined),
+  }));
   const pendingFocus = useRef<{ id: string; section: Section; index: number } | null>(null);
 
   const active = conversations.filter((conversation) => conversation.archivedAt === undefined);
   const archived = conversations.filter((conversation) => conversation.archivedAt !== undefined);
 
-  // On open: land on the conversation that is open now, else the first one.
+  // On open: land on the conversation that is open now, else the first row, else the first section toggle.
   useLayoutEffect(() => {
     const root = listRef.current;
     const current = root?.querySelector<HTMLElement>('.conversation-open[aria-current="true"]');
-    (current ?? root?.querySelector<HTMLElement>(".conversation-open") ?? root?.querySelector<HTMLElement>("h3"))?.focus();
+    (current ?? root?.querySelector<HTMLElement>(".conversation-open") ?? root?.querySelector<HTMLElement>(".conversation-section-toggle"))?.focus();
   }, []);
 
   // After a row left its section, focus its neighbour.
@@ -45,140 +50,97 @@ export function ConversationList({ conversations, currentId, onOpen, onArchive, 
     if (root.querySelector(`[data-section="${target.section}"] [data-row-id="${target.id}"]`)) return;
     const rows = [...root.querySelectorAll<HTMLElement>(`[data-section="${target.section}"] .conversation-open`)];
     const next = rows[Math.min(target.index, rows.length - 1)];
-    (next ?? root.querySelector<HTMLElement>('[data-section="active"] h3'))?.focus();
+    // Nothing left at all: the header's back button.
+    (next ?? root.querySelector<HTMLElement>(".conversation-section-toggle") ?? document.querySelector<HTMLElement>(".assistant-back"))?.focus();
   });
 
   function leaveSection(id: string, section: Section, index: number, act: () => void) {
     pendingFocus.current = { id, section, index };
-    setConfirmingId(null);
     act();
   }
 
-  function renderRows(section: Section, items: Conversation[]) {
+  function renderSection(section: Section, title: string, items: Conversation[]) {
+    if (items.length === 0) return null;
+    const isExpanded = expanded[section];
+    const rowsId = `conversations-${section}`;
     return (
-      <ul className="conversation-rows">
-        {items.map((conversation, index) => {
-          const isCurrent = conversation.id === currentId;
-          const questions = conversation.turns.length;
-          if (confirmingId === conversation.id) {
+      <section data-section={section} aria-labelledby={`${rowsId}-title`}>
+        <h3 className="conversation-section-title" id={`${rowsId}-title`}>
+          <button
+            className="conversation-section-toggle"
+            type="button"
+            aria-expanded={isExpanded}
+            aria-controls={rowsId}
+            onClick={() => setExpanded((current) => ({ ...current, [section]: !current[section] }))}
+          >
+            <Icons.chevronRight data-icon="inline-start" className="conversation-section-chevron" aria-hidden="true" />
+            {title}
+            <span className="conversation-section-count">{items.length}</span>
+          </button>
+        </h3>
+        <ul className="conversation-rows" id={rowsId} hidden={!isExpanded}>
+          {items.map((conversation, index) => {
+            const isCurrent = conversation.id === currentId;
+            const questions = conversation.turns.length;
             return (
-              <li key={conversation.id} className="conversation-row" data-row-id={conversation.id} data-confirming="true">
-                <DeleteConfirm
-                  title={conversation.title}
-                  onCancel={() => {
-                    setConfirmingId(null);
-                    requestAnimationFrame(() =>
-                      listRef.current?.querySelector<HTMLElement>(`[data-delete-for="${conversation.id}"]`)?.focus(),
-                    );
-                  }}
-                  onConfirm={() => leaveSection(conversation.id, section, index, () => onDelete(conversation.id))}
-                />
+              <li key={conversation.id} className="conversation-row" data-row-id={conversation.id} data-current={isCurrent || undefined}>
+                <button
+                  className="conversation-open"
+                  type="button"
+                  aria-current={isCurrent ? "true" : undefined}
+                  onClick={() => onOpen(conversation.id)}
+                >
+                  <span className="conversation-title">{conversation.title}</span>
+                  <span className="conversation-meta">
+                    {isCurrent ? <span className="conversation-now">Open now · </span> : null}
+                    {whenLabel(conversation.updatedAt)} · {questions} {questions === 1 ? "question" : "questions"}
+                  </span>
+                </button>
+                <span className="conversation-actions">
+                  {section === "active" ? (
+                    <button
+                      className="icon-button"
+                      type="button"
+                      aria-label={`Archive “${conversation.title}”`}
+                      title="Archive"
+                      onClick={() => leaveSection(conversation.id, section, index, () => onArchive(conversation.id))}
+                    >
+                      <Icons.archive data-icon="inline-only" />
+                    </button>
+                  ) : (
+                    <button
+                      className="icon-button"
+                      type="button"
+                      aria-label={`Restore “${conversation.title}” to active`}
+                      title="Restore"
+                      onClick={() => leaveSection(conversation.id, section, index, () => onRestore(conversation.id))}
+                    >
+                      <Icons.unarchive data-icon="inline-only" />
+                    </button>
+                  )}
+                  <button
+                    className="icon-button"
+                    type="button"
+                    aria-label={`Delete “${conversation.title}”`}
+                    title="Delete"
+                    onClick={() => leaveSection(conversation.id, section, index, () => onDelete(conversation.id))}
+                  >
+                    <Icons.trash data-icon="inline-only" />
+                  </button>
+                </span>
               </li>
             );
-          }
-          return (
-            <li key={conversation.id} className="conversation-row" data-row-id={conversation.id} data-current={isCurrent || undefined}>
-              <button
-                className="conversation-open"
-                type="button"
-                aria-current={isCurrent ? "true" : undefined}
-                onClick={() => onOpen(conversation.id)}
-              >
-                <span className="conversation-title">{conversation.title}</span>
-                <span className="conversation-meta">
-                  {isCurrent ? <span className="conversation-now">Open now · </span> : null}
-                  {whenLabel(conversation.updatedAt)} · {questions} {questions === 1 ? "question" : "questions"}
-                </span>
-              </button>
-              <span className="conversation-actions">
-                {section === "active" ? (
-                  <button
-                    className="icon-button"
-                    type="button"
-                    aria-label={`Archive “${conversation.title}”`}
-                    title="Archive"
-                    onClick={() => leaveSection(conversation.id, section, index, () => onArchive(conversation.id))}
-                  >
-                    <Icons.archive data-icon="inline-only" />
-                  </button>
-                ) : (
-                  <button
-                    className="icon-button"
-                    type="button"
-                    aria-label={`Restore “${conversation.title}” to active`}
-                    title="Restore"
-                    onClick={() => leaveSection(conversation.id, section, index, () => onRestore(conversation.id))}
-                  >
-                    <Icons.unarchive data-icon="inline-only" />
-                  </button>
-                )}
-                <button
-                  className="icon-button"
-                  type="button"
-                  aria-label={`Delete “${conversation.title}”`}
-                  title="Delete"
-                  data-delete-for={conversation.id}
-                  onClick={() => setConfirmingId(conversation.id)}
-                >
-                  <Icons.trash data-icon="inline-only" />
-                </button>
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+          })}
+        </ul>
+      </section>
     );
   }
 
   return (
     <div ref={listRef} className="conversation-list">
-      <section data-section="active" aria-labelledby="conversations-active">
-        <h3 id="conversations-active" className="conversation-section-title" tabIndex={-1}>
-          Active
-        </h3>
-        {active.length > 0 ? (
-          renderRows("active", active)
-        ) : (
-          <p className="conversation-empty">No active conversations. Ask something to start one.</p>
-        )}
-      </section>
-      {archived.length > 0 ? (
-        <section data-section="archived" aria-labelledby="conversations-archived">
-          <h3 id="conversations-archived" className="conversation-section-title" tabIndex={-1}>
-            Archived
-          </h3>
-          {renderRows("archived", archived)}
-        </section>
-      ) : null}
-    </div>
-  );
-}
-
-function DeleteConfirm({ title, onCancel, onConfirm }: { title: string; onCancel: () => void; onConfirm: () => void }) {
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => cancelRef.current?.focus(), []);
-  return (
-    <div
-      className="conversation-confirm"
-      role="group"
-      aria-label={`Delete “${title}”?`}
-      onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
-        event.preventDefault(); // handled here, so the assistant's Escape rule skips it
-        onCancel();
-      }}
-    >
-      <p>
-        Delete <strong>“{title}”</strong>? This can’t be undone.
-      </p>
-      <span className="conversation-confirm-actions">
-        <button ref={cancelRef} className="button-quiet" type="button" onClick={onCancel}>
-          Cancel
-        </button>
-        <button className="button-danger" type="button" onClick={onConfirm}>
-          Delete
-        </button>
-      </span>
+      {renderSection("active", "Active", active)}
+      {renderSection("archived", "Archived", archived)}
+      {conversations.length === 0 ? <p className="conversation-empty">No conversations yet. Ask something to start one.</p> : null}
     </div>
   );
 }

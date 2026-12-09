@@ -74,17 +74,14 @@ describe("reducer", () => {
     expect(turns(state)[0].prompt).toBe("One");
   });
 
-  it("steps through cited moments within bounds", () => {
+  it("opens a cited moment within bounds, and clears it", () => {
     const moments = [
       { callId: "c2", callTitle: "", date: "", timestamp: "31:50" },
       { callId: "c4", callTitle: "", date: "", timestamp: "27:05" },
     ];
-    let state = reducer(initialState, { type: "openSource", turnId: "t", moments, index: 0 });
-    state = reducer(state, { type: "stepSource", delta: -1 });
-    expect(state.activeSource?.index).toBe(0);
-    state = reducer(state, { type: "stepSource", delta: 1 });
-    state = reducer(state, { type: "stepSource", delta: 1 });
+    const state = reducer(initialState, { type: "openSource", turnId: "t", moments, index: 5 });
     expect(state.activeSource?.index).toBe(1);
+    expect(reducer(state, { type: "clearSource" }).activeSource).toBeNull();
   });
 });
 

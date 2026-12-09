@@ -1,4 +1,5 @@
 import { useId, useMemo } from "react";
+import { Icons } from "../../icons";
 import type { Call } from "../../../mock/calls";
 import { PAGE_PROMPTS } from "../../../mock/pageAnswers";
 import { formatDate, formatDuration } from "../../shell/format";
@@ -30,9 +31,9 @@ type Claim = {
 };
 
 /**
- * The side panel while a call is open: what this call is, what the assistant
- * said about it (each claim with the lines it cites), and questions about it.
- * Answers "what does the assistant know about this call?" without the thread.
+ * The side panel while a call is open: what the assistant said about this call
+ * (each claim with the lines it cites) and questions about it. The call's name
+ * is in the header (CallPicker), so the view itself stays quiet.
  */
 export function CallView({ call, citations, turns, onOpenCitation, onAsk }: CallViewProps) {
   const foundId = useId();
@@ -60,21 +61,17 @@ export function CallView({ call, citations, turns, onOpenCitation, onAsk }: Call
 
   return (
     <div className="call-view">
-      <div className="call-view-head">
-        <p className="call-view-eyebrow">This call</p>
-        <p className="call-view-title">{call.title}</p>
-        <p className="call-view-meta">
-          {formatDate(call.date)} · {formatDuration(call.durationMinutes)}
-          {withBuyers}
-        </p>
-      </div>
+      <p className="call-view-meta">
+        {formatDate(call.date)} · {formatDuration(call.durationMinutes)}
+        {withBuyers}
+      </p>
 
       <section className="call-view-section" aria-labelledby={foundId}>
-        <h3 id={foundId} className="call-view-section-title">
-          What the assistant found here
+        <h3 id={foundId} className="sr-only">
+          Findings
         </h3>
         {claims.length === 0 ? (
-          <p className="call-view-empty">Nothing in this conversation cites this call yet.</p>
+          <p className="call-view-empty">Nothing in this conversation cites {call.title} yet.</p>
         ) : (
           <ul className="claim-list">
             {claims.map((claim) => (
@@ -111,11 +108,40 @@ export function CallView({ call, citations, turns, onOpenCitation, onAsk }: Call
       </section>
 
       <section className="call-view-section" aria-labelledby={askId}>
-        <h3 id={askId} className="call-view-section-title">
-          Ask about this call
+        <h3 id={askId} className="sr-only">
+          Ask about {call.title}
         </h3>
-        <Suggestions items={[PAGE_PROMPTS.summary, PAGE_PROMPTS.ending]} onAsk={onAsk} label="Questions about this call" />
+        <Suggestions items={[PAGE_PROMPTS.summary, PAGE_PROMPTS.ending]} onAsk={onAsk} label={`Questions about ${call.title}`} />
       </section>
     </div>
+  );
+}
+
+type CallPickerProps = {
+  /** The calls Jordan can switch between: the ones this conversation cites, and the one on screen. */
+  calls: { id: string; title: string }[];
+  currentId: string;
+  onPick: (id: string) => void;
+};
+
+/**
+ * The call view's title: the call's name, and a native select to switch to another cited call.
+ * Where a closed select changes on arrow keys (Windows), each press previews the next call;
+ * focus stays on the select throughout (CallPage scrolls without taking focus).
+ */
+export function CallPicker({ calls, currentId, onPick }: CallPickerProps) {
+  const current = calls.find((call) => call.id === currentId);
+  if (calls.length < 2) return <>{current?.title ?? "Call"}</>;
+  return (
+    <span className="call-picker">
+      <select aria-label="Call" title={current?.title} value={currentId} onChange={(event) => onPick(event.target.value)}>
+        {calls.map((call) => (
+          <option key={call.id} value={call.id}>
+            {call.title}
+          </option>
+        ))}
+      </select>
+      <Icons.chevronDown data-icon="inline-end" aria-hidden="true" />
+    </span>
   );
 }

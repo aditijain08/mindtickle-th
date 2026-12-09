@@ -45,17 +45,17 @@ export function CallPage({ id, t }: CallPageProps) {
   const firstCited = call?.transcript.find((line) => byTimestamp.has(line.t))?.t;
 
   // Land on the requested line: scroll it into view, then move focus to it so keyboard and screen-reader users arrive there too.
-  // Exception: while Jordan steps through moments with the assistant's stepper, scroll only, so the next press of ◀ ▶ still works.
+  // Exception: while Jordan switches calls with the assistant's call picker, scroll only, so focus stays on the picker.
   useEffect(() => {
     if (!t) return;
     const row = transcriptRef.current?.querySelector<HTMLElement>(`[data-timestamp="${t}"]`);
-    const steppingInAssistant = !!document.activeElement?.closest(".moment-stepper");
+    const pickingInAssistant = !!document.activeElement?.closest(".call-picker");
     if (!row) {
-      if (!steppingInAssistant) titleRef.current?.focus({ preventScroll: true });
+      if (!pickingInAssistant) titleRef.current?.focus({ preventScroll: true });
       return;
     }
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!steppingInAssistant) row.focus({ preventScroll: true });
+    if (!pickingInAssistant) row.focus({ preventScroll: true });
     // While the assistant is a bottom sheet it covers the lower half, so land the line near the top instead of the centre.
     const underSheet = !!document.documentElement.dataset.assistantSheet;
     row.scrollIntoView({ block: underSheet ? "start" : "center", behavior: reduceMotion ? "auto" : "smooth" });

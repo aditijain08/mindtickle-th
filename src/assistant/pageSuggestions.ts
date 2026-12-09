@@ -24,3 +24,8 @@ export function startersFor(route: Route): { lead: string; prompts: string[] } {
   }
   return { lead: "Ask about Marcus Bell's discovery calls this quarter.", prompts: Object.values(PROMPTS) };
 }
+
+/** Which page a route is, for "has Jordan moved since asking?" (a call's timestamp doesn't count). */
+export function pageKey(route: Route): string {
+  return route.name === "call" ? `call:${route.id}` : route.name;
+}

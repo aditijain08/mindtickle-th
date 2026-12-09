@@ -95,9 +95,6 @@ export function createAssistantController(store: AssistantStore, askFn: AskFn = 
     openSource(turnId: string, moments: EvidenceSource[], index: number) {
       store.dispatch({ type: "openSource", turnId, moments, index });
     },
-    stepSource(delta: 1 | -1) {
-      store.dispatch({ type: "stepSource", delta });
-    },
     clearSource() {
       store.dispatch({ type: "clearSource" });
     },

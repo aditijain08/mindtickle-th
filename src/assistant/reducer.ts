@@ -27,7 +27,6 @@ export type Action =
   | { type: "setFeedback"; turnId: string; feedback: Feedback | null }
   | { type: "setForm"; form: Form }
   | { type: "openSource"; turnId: string; moments: EvidenceSource[]; index: number }
-  | { type: "stepSource"; delta: 1 | -1 }
   | { type: "clearSource" }
   | { type: "hydrate"; state: Pick<AssistantState, "conversations" | "currentId"> };
 
@@ -171,12 +170,6 @@ export function reducer(state: AssistantState, action: Action): AssistantState {
       const index = clamp(action.index, 0, action.moments.length - 1);
       const activeSource: ActiveSource = { turnId: action.turnId, moments: action.moments, index };
       return { ...state, activeSource };
-    }
-    case "stepSource": {
-      const source = state.activeSource;
-      if (!source) return state;
-      const index = clamp(source.index + action.delta, 0, source.moments.length - 1);
-      return index === source.index ? state : { ...state, activeSource: { ...source, index } };
     }
     case "clearSource":
       return state.activeSource ? { ...state, activeSource: null } : state;

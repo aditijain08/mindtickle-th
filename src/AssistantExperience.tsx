@@ -8,13 +8,15 @@ import {
   useRevealRequests,
   type DraftRequest,
 } from "./assistant/AssistantProvider";
-import { sourcesOf, type Citation } from "./assistant/citations";
+import { citationsForCall, sourcesOf, type Citation } from "./assistant/citations";
 import { indexOfSource } from "./assistant/components/ArtifactView";
 import { Composer } from "./assistant/components/Composer";
 import { ConversationList } from "./assistant/components/ConversationList";
 import { LiveRegion } from "./assistant/components/LiveRegion";
-import { MomentStepper } from "./assistant/components/MomentStepper";
-import { CallView } from "./assistant/components/CallView";
+import { CallPicker, CallView } from "./assistant/components/CallView";
+import { PagePrompts } from "./assistant/components/PagePrompts";
+import { accountOf } from "./assistant/components/SourceChip";
+import { pageKey, startersFor } from "./assistant/pageSuggestions";
 import { clampPanelWidth, loadPanelWidth, maxPanelWidth, PanelResizer, savePanelWidth } from "./assistant/components/PanelResizer";
 import { findCall } from "../mock/calls";
 import { SurfaceHeader } from "./assistant/components/SurfaceHeader";
@@ -28,7 +30,7 @@ import { Icons } from "./icons";
 import { href, type Route } from "./shell/router";
 
 type AssistantExperienceProps = {
-  /** The page Jordan is on. Recorded with each question and used for "On this call". */
+  /** The page Jordan is on. Recorded with each question and used for the call view and page questions. */
   route: Route;
   /** Go to another page, e.g. navigate(href({ name: "call", id: "c3", t: "08:41" })). */
   navigate: (to: string) => void;
@@ -129,7 +131,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
   // a chip click sets the moment first and navigates second, so it always arrives on a matching route.
   const activeSourceRef = useRef(activeSource);
   activeSourceRef.current = activeSource;
-  const routeKey = route.name === "call" ? `call:${route.id}` : route.name;
+  const routeKey = pageKey(route);
   useEffect(() => {
     const source = activeSourceRef.current;
     const moment = source?.moments[source.index];
@@ -137,7 +139,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
   }, [routeKey]); // keyed on the page only, on purpose
 
   // Arriving on a call the conversation cites, with the assistant beside the page, shows what it found there.
-  // A call it never mentions keeps the conversation (the "On this call" link still offers the call view).
+  // A call it never mentions keeps the conversation (the "Findings on …" link still offers the call view).
   const hasCallFindings = callViewAvailable && callCitations.length > 0;
   const hasCallFindingsRef = useRef(hasCallFindings);
   hasCallFindingsRef.current = hasCallFindings;
@@ -192,8 +194,8 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
 
   /**
    * A citation was followed (the link itself navigates). The answer moves beside
-   * the page so the transcript line is visible, and the moment list becomes the
-   * stepper. On narrow screens the sheet drops to half height so the line shows above it.
+   * the page so the transcript line is visible, and shows the findings on that call
+   * (the opened line marked as current). On narrow screens the sheet drops to half height so the line shows above it.
    */
   function openSource(turnId: string, moments: EvidenceSource[], index: number) {
     actions.openSource(turnId, moments, index);
@@ -207,19 +209,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
     }
   }
 
-  function stepSource(delta: 1 | -1) {
-    if (!activeSource) return;
-    const index = activeSource.index + delta;
-    const moment = activeSource.moments[index];
-    if (!moment) return;
-    actions.stepSource(delta);
-    // The moment shows above the sheet, so a full-height sheet drops to half.
-    if (isSheet) setSheetSize("half");
-    navigate(href({ name: "call", id: moment.callId, t: moment.timestamp }));
-    announce(`Moment ${index + 1} of ${activeSource.moments.length}: ${moment.callTitle}, ${moment.timestamp}.`);
-  }
-
-  // From the call view: the link goes to the line; step through that answer's moments from there.
+  // From the call view: the link goes to the line, which becomes the current one.
   function openCitation(citation: Citation) {
     const turn = turns.find((candidate) => candidate.id === citation.turnId);
     const moments = sourcesOf(turn?.artifact);
@@ -233,8 +223,16 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
 
   function showCallView() {
     setView("call");
-    announce(`What the assistant found on ${call?.title ?? "this call"}.`);
-    requestAnimationFrame(() => document.getElementById("assistant-title")?.focus());
+    announce(`Findings on ${call?.title ?? "the call"}.`);
+    requestAnimationFrame(() => (document.querySelector<HTMLElement>(".call-picker select") ?? document.getElementById("assistant-title"))?.focus());
+  }
+
+  // Switch the call view to another call the conversation cites: go to its first cited line.
+  function pickCall(id: string) {
+    const first = citationsForCall(conversation, id)[0];
+    if (first) openCitation(first);
+    navigate(href({ name: "call", id, t: first?.timestamp }));
+    announce(`Findings on ${findCall(id)?.title ?? "the call"}.`);
   }
 
   function ask(prompt: string, askedOn: Route = route) {
@@ -247,7 +245,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
   /**
    * Escape rule: one step per press, innermost first. Esc never deletes the conversation.
    * 1. an answer is streaming → stop it (any form)
-   *    (layers that handle Esc themselves close first: delete confirm, feedback form, dictation)
+   *    (layers that handle Esc themselves close first: feedback form, dictation)
    * 2. the conversations list or the call view → back to the conversation
    * 3. inline → collapse to the input
    * 4. panel → hand focus back to the page (the cited line, else the page heading);
@@ -379,7 +377,23 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
     }
   }
 
-  const showStepper = (isPanel || isSheet) && activeSource !== null;
+  // The calls the call view can switch between: those this conversation cites, plus the one on screen.
+  const pickerCalls = (() => {
+    const ids = new Set<string>(call ? [call.id] : []);
+    for (const turn of turns) for (const source of sourcesOf(turn.artifact)) ids.add(source.callId);
+    return [...ids].flatMap((id) => {
+      const found = findCall(id);
+      return found ? [{ id, title: found.title }] : [];
+    });
+  })();
+
+  // After a page change, questions about the new page wait above the input (until Jordan asks from here).
+  // A question counts as asked only on the page it was asked on ("Summarise this call" is new on each call).
+  const asked = new Set(turns.filter((turn) => pageKey(turn.askedOn) === routeKey).map((turn) => turn.prompt));
+  const pagePrompts =
+    isOpen && shownView === "thread" && lastTurn && !isAnswering && pageKey(lastTurn.askedOn) !== routeKey
+      ? startersFor(route).prompts.filter((prompt) => !asked.has(prompt)).slice(0, 3)
+      : [];
 
   return (
     <div
@@ -426,7 +440,15 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
       >
         <div className="assistant-surface-inner">
           <SurfaceHeader
-            title={shownView === "list" ? "Conversations" : shownView === "call" ? "This call" : conversation?.title ?? "AI Assistant"}
+            title={
+              shownView === "list" ? (
+                "Conversations"
+              ) : shownView === "call" && call ? (
+                <CallPicker calls={pickerCalls} currentId={call.id} onPick={pickCall} />
+              ) : (
+                conversation?.title ?? "AI Assistant"
+              )
+            }
             form={form}
             view={shownView}
             hasConversations={conversations.length > 0}
@@ -437,18 +459,6 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
             onToggleForm={toggleForm}
             onClose={collapse}
           />
-          {showStepper ? (
-            <MomentStepper
-              source={activeSource}
-              onStep={stepSource}
-              onClose={() => {
-                // The stepper unmounts with the focused button in it, so hand focus to the panel heading.
-                actions.clearSource();
-                document.getElementById("assistant-title")?.focus();
-                announce("Stopped reviewing moments.");
-              }}
-            />
-          ) : null}
           {shownView === "list" ? (
             <ConversationList
               conversations={conversations}
@@ -478,8 +488,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
             <button className="call-link" type="button" onClick={showCallView}>
               <Icons.sparkles data-icon="inline-start" aria-hidden="true" />
               <span className="call-link-text">
-                <span className="call-link-label">On this call</span>
-                <span className="call-link-title">{call.title}</span>
+                Findings on <strong>{call.title}</strong>
               </span>
               <Icons.chevronRight data-icon="inline-end" aria-hidden="true" />
             </button>
@@ -493,6 +502,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
           ) : shownView === "thread" ? (
             <ZeroState route={route} recent={mostRecentActive(conversations)} onAsk={ask} onContinue={openConversation} />
           ) : null}
+          {pagePrompts.length > 0 ? <PagePrompts route={route} prompts={pagePrompts} onAsk={ask} /> : null}
         </div>
       </section>
 
@@ -503,7 +513,7 @@ export function AssistantExperience({ route, navigate }: AssistantExperienceProp
         conversationTitle={conversation?.title}
         prefill={prefill}
         onAnnounce={announce}
-        placeholder={isOpen && shownView === "call" ? "Ask about this call" : undefined}
+        placeholder={isOpen && shownView === "call" && call ? `Ask about ${accountOf(call.title)}` : undefined}
         onAsk={ask}
         onStop={() => {
           actions.stop();

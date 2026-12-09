@@ -8,7 +8,7 @@ Area 4 is required. I went deep on **area 2, the wait**, and **area 3, checking 
 
 ## Form
 
-The input grows into a floating card, and the card moves into a **resizable side panel** when an answer has to sit beside the page. On a call, the panel opens a **call view**: what the assistant found on this call, each claim linked to its line, and questions about this call. "← Back to conversation" returns to the chat. On phones it becomes a **bottom sheet**. At half height, the cited line stays visible above it.
+The input grows into a floating card, and the card moves into a **resizable side panel** when an answer has to sit beside the page. On a call, the panel opens a **call view**: the call's name with a dropdown to switch between cited calls, each claim linked to its line, and questions about the call. "← Back to conversation" returns to the chat. After a page change, questions about the new page wait above the input. On phones it becomes a **bottom sheet**. At half height, the cited line stays visible above it.
 
 ## A decision I'm proud of
 
@@ -16,7 +16,7 @@ The wait reads like thinking, not loading. Each step ticks off with a timer, and
 
 ## Escape and focus
 
-Escape does one step per press, innermost first: close a delete confirm, feedback form or dictation; stop a streaming answer; leave the list or call view; shrink a full sheet; collapse the floating card; in the side panel, return focus to the page. It never deletes a conversation.
+Escape does one step per press, innermost first: close a feedback form or dictation; stop a streaming answer; leave the list or call view; shrink a full sheet; collapse the floating card; in the side panel, return focus to the page. It never deletes a conversation.
 
 After asking, focus stays in the input. A source chip focuses the cited line, and a citation badge focuses its claim. The full sheet traps Tab and makes the page `inert`. One polite live region announces status, never text chunks.
 

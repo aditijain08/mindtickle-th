@@ -20,10 +20,11 @@ Areas 1 (Entry and exit) and 5 (After the first answer) get less polish, but the
 5. **Answer.** In order: text chunks, then the coaching card (skill, score /5, evidence, source chips), then a **Sources** strip listing only the calls the answer cites, then suggested follow-ups.
 6. **Check a source.** A source chip opens `#/calls/:id?t=mm:ss`, and the conversation moves into the **side panel**. Cited lines in the transcript are marked "Cited for: <skill>".
 7. **Page and answer together.** While the call is open, Jordan keeps asking in the side panel. "Return to inline" moves the panel back into the floating panel.
-8. **Conversations.** "← All conversations" opens a list view: "+" for a new one, an **Active** section (up to 6) and an **Archived** section (shown only when something is archived). Each row can be archived, restored or deleted (with an inline confirm).
+8. **Conversations.** "← All conversations" opens a list view: "+" for a new one, collapsible **Active** (open, up to 6) and **Archived** (closed) sections, each shown only when it has conversations. Each row can be archived, restored or deleted (immediately, no confirm).
 9. **Feedback.** Every finished answer has 👍 / 👎. 👎 opens a short form (reasons, optional note); it is stored with the turn and can be changed or removed.
 10. **Asking about the page.** The zero state suggests questions for the page Jordan is on and offers "Pick up where you left off". Small "Ask about this" hints on Home, Calls and the call page type a question in.
-11. **Call view.** On a call the panel shows what the assistant found on that call (claims, scores, timestamps) and "Ask about this call" questions, with "← Back to conversation".
+11. **Call view.** On a call the panel header is the call's name, a dropdown of the calls this conversation cites. Below: claims with scores and timestamp links, and questions about the call. "← Back to conversation" returns to the thread.
+13. **Page questions.** After a page change mid-conversation, questions about the new page sit above the input until Jordan asks from that page.
 12. **Voice.** The mic dictates into the input; nothing is sent until Jordan presses Enter.
 
 We don't invent per-call findings. The UI shows only what the mock streams or what exists in `mock/calls.ts`.
@@ -44,7 +45,7 @@ inline | panel ──close / Esc──▶ collapsed             (conversation ke
 
 Esc acts on the innermost thing first and does one step per press:
 
-1. **Inner layers handle Esc themselves first:** the delete confirm (cancels), the feedback form (closes), dictation (stops listening, keeps the words).
+1. **Inner layers handle Esc themselves first:** the feedback form (closes), dictation (stops listening, keeps the words).
 2. **Stream running:** stop it (abort the signal). The turn keeps its partial text and is marked "Stopped". Focus stays where it was.
 3. **Conversations list or call view:** back to the conversation, focus on the control that leads there again.
 4. **Inline form:** collapse to the input. The conversation is kept.
@@ -59,11 +60,11 @@ Esc never deletes a conversation.
 - **Opening without a submit** (a click on the "Continue" input): focus goes to the input. The latest turn scrolls into view.
 - **Collapse** (Esc or Close): focus returns to the input.
 - **Source chip:** the call view focuses the cited transcript line, and the conversation moves into the side panel without taking focus. On narrow screens the sheet drops to half height, the line lands near the top of the page above it, and focus is on the line.
-- **Moment stepper (◀ ▶):** focus stays on the button just pressed, so Jordan can keep stepping; the page scrolls to the new line and the move is announced ("Moment 2 of 3: Northgate University, 27:05"). The end buttons are `aria-disabled`, not `disabled`, so focus is never dropped. "Stop reviewing" hands focus to the panel heading.
+- **Call picker:** switching calls keeps focus on the dropdown; the page scrolls to that call's first cited line without taking focus, and the switch is announced.
 - **Citation badge on the call page:** focus moves to the coaching row or quoted moment it comes from, which flashes once (a steady tint with reduced motion).
 - **Inline → panel or panel → inline**, triggered from the header: focus moves to the same toggle button in its new position, so Jordan stays oriented.
 - **Suggestion chip:** sends the prompt and moves focus to the input.
-- **Conversations list:** opening it focuses the open conversation's row (else the first row); opening a row focuses the input; archiving, restoring or deleting moves focus to the neighbouring row (or the section heading when it empties). Delete asks inline and focuses "Cancel". "← Back" returns focus to "← All conversations".
+- **Conversations list:** opening it focuses the open conversation's row (else the first row); opening a row focuses the input; archiving, restoring or deleting moves focus to the neighbouring row (or a section toggle when it empties, or "← Back" when nothing is left). Delete is immediate. "← Back" returns focus to "← All conversations".
 - **Call view:** "← Back to conversation" returns to the thread and focuses the call link that reopens the view. A claim's timestamp focuses its transcript line.
 - **Answer feedback:** 👎 opens the form with focus on its first control; closing it returns focus to 👎.
 - **Panel edge:** a focusable separator (`role="separator"`, `aria-valuenow`): ←/→ resize (Shift for bigger steps), Home/End for min/max, double-click to reset. The width is remembered.
@@ -159,7 +160,7 @@ type Turn = {
 type Conversation = { id: string; title: string; turns: Turn[]; updatedAt: number; archivedAt?: number };
 type Feedback = { rating: "up" | "down"; reasons?: FeedbackReason[]; note?: string; at: number }; // Turn.feedback?
 
-type ActiveSource = { turnId: string; index: number; moments: EvidenceSource[] }; // the moment stepper
+type ActiveSource = { turnId: string; index: number; moments: EvidenceSource[] }; // the opened citation; marks the current line
 
 type AssistantState = {
   conversations: Conversation[];   // newest first; 6 active (older ones auto-archive), 10 archived
@@ -189,9 +190,9 @@ AssistantExperience               picks Surface variant from form + viewport; mo
 ├─ Surface  variant=inline|panel|sheet
 │   ├─ PanelResizer               panel only: drag edge / arrow keys, width remembered
 │   ├─ SurfaceHeader              ← All conversations | ← Back · New · Inline⇄Panel toggle · Close
-│   ├─ MomentStepper              panel/sheet only, when activeSource is set: "Moment 2 of 3 ◀ ▶"
 │   ├─ ConversationList           view="list": Active / Archived, archive · restore · delete
-│   ├─ CallView                   view="call": what the assistant found on this call + call questions
+│   ├─ CallView                   view="call": claims on this call + call questions (header: CallPicker)
+│   ├─ PagePrompts                after a page change: questions about the new page, above the input
 │   └─ Thread                     scroll container (focusable, labelled; not a live region)
 │       └─ TurnView  ×n           one question + answer (article)
 │           ├─ UserPrompt
@@ -222,14 +223,13 @@ Shell side (reads AssistantProvider):
 | `Composer` | current conversation, phase | draft text | `ask`, `setForm("inline")` | labelled input; Enter sends, Esc per Escape rule |
 | `Surface` | `variant` | enter animation | `setForm` | inline: `role="region"`; panel: `<aside aria-label="Assistant">`; sheet: `role="dialog" aria-modal` |
 | `SurfaceHeader` | form, conversation title | — | `newConversation`, `setForm`, close | heading receives focus on form change |
-| `ConversationList` | conversations | delete confirm | `openConversation`, `archive…`, `unarchive…`, `delete…` | sections with headings; inline confirm |
+| `ConversationList` | conversations | expanded sections | `openConversation`, `archive…`, `unarchive…`, `delete…` | accordion buttons with `aria-expanded` |
 | `Thread` | turns | scroll anchoring | — | labelled, focusable region; deliberately not `role="log"`, which is a live region and would read every chunk |
 | `ThinkingTrail` | `steps`, `phase`, timing | expanded state | — | `<details>`-like disclosure; steps as a list |
 | `AnswerText` | `text`, `phase` | chunk fade-in | — | not announced per chunk |
 | `CoachingCard` | `CoachingCard` | — | — | `<section>` with heading; rows as a list |
 | `ScoreMeter` | `score`, max 5 | — | — | `role="meter"`, `aria-valuenow`, visible "4.1 / 5" |
 | `SourceChip` | `EvidenceSource`, sibling sources | — | `openSource` (navigate + panel) | link with full label: "Northgate, Aug 13, 27:05" |
-| `MomentStepper` | `activeSource` | — | `stepSource(±1)`, `clearSource` | buttons with labels; announces the new moment |
 | `CallView` | `useCitationsFor(route.id)` | — | `openSource`, `ask` | section with heading; claims as a list |
 | `AnswerFeedback` | `turn.feedback` | form open | `setFeedback` | `aria-pressed` toggles; form is a labelled group |
 | `PanelResizer` | width, max | drag | resize, commit | `role="separator"` with value; keys |
@@ -242,7 +242,7 @@ Shell side (reads AssistantProvider):
 - **New artifact kind:** add it to `Artifact` and add a case to `ArtifactView`. TypeScript's exhaustive `switch` flags every place that's missing it.
 - **Real backend:** replace the body of `client.ask` (and `sendFeedback`). Nothing else imports `streamAnswer` or `pageAnswer`.
 - **New form:** add it to `Form`, add a `Surface` variant, and add a row to the Escape and focus tables above.
-- **Escape** is handled in one ordered function in `AssistantExperience` (`onKeyDown` on the assistant root), so the whole rule reads top to bottom. A layer that handles Esc itself (delete confirm, feedback form, dictation) calls `preventDefault`, and the root skips handled events. The listener is on the assistant, not the document, so Esc on the page never closes the assistant behind the page’s own popovers. The one exception is the mobile half sheet, which sits over the page: while it is open, Esc on the page runs the same function. (Replaced the planned `useEscapeStack`: one ordered function was simpler to read than a registry.)
+- **Escape** is handled in one ordered function in `AssistantExperience` (`onKeyDown` on the assistant root), so the whole rule reads top to bottom. A layer that handles Esc itself (feedback form, dictation) calls `preventDefault`, and the root skips handled events. The listener is on the assistant, not the document, so Esc on the page never closes the assistant behind the page’s own popovers. The one exception is the mobile half sheet, which sits over the page: while it is open, Esc on the page runs the same function. (Replaced the planned `useEscapeStack`: one ordered function was simpler to read than a registry.)
 - **Motion** is in CSS and keyed off `data-form` and `data-phase` attributes. Components don't hold animation timings; `usePrefersReducedMotion` is used only where JS has to decide (scrolling).
 
 **Shell changes (kept small):**
@@ -254,7 +254,7 @@ Shell side (reads AssistantProvider):
 1. Types, store, client, and tests for the reducer and persistence
 2. Composer, inline panel, thinking trail, text, stop, plus the Escape and focus rules above
 3. Coaching card, source chips, call moments, suggestions
-4. Panel form, App seam, return to inline, MomentStepper, OnThisCall (later replaced by CallView), CitationBadge on CallPage
+4. Panel form, App seam, return to inline, MomentStepper and OnThisCall (both later replaced by CallView), CitationBadge on CallPage
 5. History menu, new conversation, resume after reload
 6. Mobile sheet, reduced-motion pass, live-region pass, final write-up
 
@@ -274,3 +274,10 @@ Steps:
 5. **Call view in the panel:** per-call summary, cited moments, call questions, back to conversation; clearer citation labels on the transcript.
 6. **Resizable panel:** drag edge and arrow keys, min/max, remembered.
 7. **Voice dictation.**
+
+## Feedback v2 (built)
+
+- Call view: the header is the call's name with a dropdown of cited calls; "This call", section labels and the moment stepper are gone (stepping no longer shows over the conversation).
+- Conversations: Active and Archived are accordions, each shown only when non-empty; delete is immediate.
+- Page questions above the input after a page change.
+- Answers: sources and 👍 / 👎 share one plain footer line; what they open wraps below it.
