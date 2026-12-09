@@ -52,7 +52,7 @@ export function TurnView({ turn, isLatest, onAsk, onOpenSource, onFeedback, inpu
           <a className="turn-context" href={href({ name: "call", id: turn.context.callId })} data-tooltip="Open the call">
             <Icons.phone aria-hidden="true" />
             <span className="sr-only">About the call </span>
-            {turn.context.label}
+            <span className="turn-context-label" data-truncate>{turn.context.label}</span>
           </a>
         ) : null}
         <p className="turn-prompt" id={promptId}>

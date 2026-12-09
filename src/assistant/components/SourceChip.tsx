@@ -42,7 +42,7 @@ export function SourceChip({ turnId, source, onOpen }: SourceChipProps) {
       }}
     >
       <Icons.transcript data-icon="inline-start" aria-hidden="true" />
-      <span className="source-chip-account">{accountOf(source.callTitle)}</span>
+      <span className="source-chip-account" data-truncate>{accountOf(source.callTitle)}</span>
       <span className="source-chip-meta">
         {formatShortDate(source.date)} · {source.timestamp}
       </span>

@@ -60,6 +60,7 @@
 
 /* ---------- Thread ---------- */
 .assistant-thread {
+  container: thread / inline-size;
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
   display: flex; flex-direction: column; gap: 1.75rem;
   padding: 1.25rem 1.25rem 1.5rem;
@@ -183,9 +184,14 @@
 /* ---------- Narrow screens ---------- */
 @media (max-width: 760px) {
   .assistant,
-  .assistant[data-open="true"] {
+  .assistant[data-open="true"],
+  .assistant[data-open="false"],
+  .assistant[data-open="false"]:focus-within,
+  .assistant[data-open="false"]:has(.assistant-composer[data-has-draft]),
+  .assistant[data-open="false"]:has(.assistant-composer[data-listening]) {
+    /* Edge to edge on a phone, collapsed or open (the wider desktop widths would leave it short of the right edge). */
     left: 0.75rem; right: 0.75rem; width: auto; transform: none;
-    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--keyboard-inset, 0px));
   }
   .assistant-surface-inner { max-height: min(72vh, 40rem); }
 }
@@ -241,7 +247,7 @@
 
 .skill-rows { list-style: none; margin: 0; padding: 0; }
 .skill-row {
-  display: grid; gap: 0.5rem; padding: 0.875rem 1rem;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding: 0.875rem 1rem;
   border-top: 1px solid var(--border);
   animation: assistant-step-in var(--duration-slow) var(--ease-out) both;
   animation-delay: calc(var(--i) * 90ms + 120ms);
@@ -284,19 +290,20 @@
   padding: 0.1875rem 0.5rem 0.1875rem 0.375rem;
   border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--background);
   font-size: 0.75rem; line-height: 1.4; white-space: nowrap;
+  max-width: 100%; min-width: 0; /* in a narrow panel the account name gives way, never the card */
   transition: background var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
 }
-.source-chip svg { width: 12px; height: 12px; color: var(--accent); }
-.source-chip-account { font-weight: 500; }
-.source-chip-meta { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.source-chip svg { flex: none; width: 12px; height: 12px; color: var(--accent); }
+.source-chip-account { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.source-chip-meta { flex: none; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .source-chip:hover { background: var(--accent-muted); border-color: color-mix(in oklch, var(--accent) 25%, transparent); }
 
 /* ---------- Call moments ---------- */
-.call-moments { display: grid; gap: 0.625rem; animation: assistant-card-in var(--duration-slow) var(--ease-out) both; }
+.call-moments { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.625rem; animation: assistant-card-in var(--duration-slow) var(--ease-out) both; }
 .call-moments-title { margin: 0; font-size: 0.875rem; font-weight: 600; }
-.moment-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.moment-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
 .moment {
-  display: grid; gap: 0.5rem; padding: 0.75rem 0.875rem;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding: 0.75rem 0.875rem;
   border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
   animation: assistant-step-in var(--duration-slow) var(--ease-out) both;
   animation-delay: calc(var(--i) * 90ms + 80ms);
@@ -328,7 +335,8 @@
 @keyframes assistant-card-in { from { opacity: 0; transform: translateY(0.375rem); } }
 @keyframes assistant-score-fill { from { transform: scaleX(0); } }
 
-@media (max-width: 760px) {
+/* Narrow because of the room the conversation has (a phone, or the side panel on a tablet), not the window. */
+@container thread (max-width: 30rem) {
   .skill-head { flex-direction: column; align-items: flex-start; gap: 0.375rem; }
   .score-tone { min-width: 0; }
 }
@@ -397,7 +405,6 @@
 .conversation-open:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .conversation-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .conversation-meta { font-size: 0.75rem; color: var(--text-secondary); }
-.conversation-now { color: var(--accent-muted-foreground); font-weight: 500; }
 .conversation-actions { flex: none; display: flex; gap: 0.125rem; padding-right: 0.375rem; opacity: 0; }
 /* Archive and delete appear on hover, or when the keyboard reaches the row (not on the focus a click or
  * opening the history puts there). Touch screens have no hover, so they always show there. */
@@ -440,8 +447,9 @@
   .assistant[data-form="sheet"] {
     /* Above page overlays (hover cards sit at --z-hover-card + 1); the scrim sits just under it. */
     z-index: calc(var(--z-hover-card) + 3);
-    left: 0; right: 0; bottom: 0; width: auto; transform: none;
-    height: var(--sheet-h); max-height: none;
+    /* Lifted above an iOS keyboard (see useKeyboardInset), and never taller than what is left above it. */
+    left: 0; right: 0; bottom: var(--keyboard-inset, 0px); width: auto; transform: none;
+    height: min(var(--sheet-h), calc(100dvh - var(--keyboard-inset, 0px) - 1rem)); max-height: none;
     border-radius: 1.25rem 1.25rem 0 0;
     box-shadow: 0 0 0 1px var(--border), 0 -12px 32px -12px oklch(0.17 0 0 / 0.18);
     padding-bottom: env(safe-area-inset-bottom);
@@ -663,6 +671,7 @@
   background: color-mix(in oklch, var(--background) 18%, transparent);
   font: inherit; font-size: 0.6875rem; font-weight: 500; opacity: 0.85;
 }
+.assistant-tooltip[data-truncated] { display: block; max-width: min(22rem, calc(100vw - 1rem)); font-weight: 400; overflow-wrap: anywhere; }
 @keyframes assistant-tooltip-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .assistant-tooltip { animation: none; } }
 
@@ -767,8 +776,9 @@
   display: inline-flex; align-items: center; gap: 0.3125rem; max-width: 85%;
   padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: var(--radius-md);
   font-size: 0.75rem; color: var(--text-secondary); text-decoration: none;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; overflow: hidden;
 }
+.turn-context-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .turn-context svg { flex: none; width: 12px; height: 12px; }
 .turn-context:hover { color: var(--foreground); background: var(--muted); }
 
@@ -792,7 +802,9 @@
 .assistant-surface-inner { position: relative; }
 .history-popover {
   position: absolute; z-index: 4; top: 3.25rem; right: 0.5rem;
-  width: min(24rem, calc(100% - 1rem)); max-height: calc(100% - 4rem); overflow-y: auto; overscroll-behavior: contain;
+  width: min(24rem, calc(100% - 1rem)); max-height: calc(100% - 4rem);
+  /* One scroller: the list inside. (Two nested ones trapped the wheel in the inner, which had nothing to scroll.) */
+  display: flex; flex-direction: column; overflow: hidden;
   border-radius: var(--radius-lg); background: var(--background);
   box-shadow: 0 0 0 1px var(--border), var(--shadow-lg);
   animation: assistant-dialog-in var(--duration-base) var(--ease-out);
@@ -816,3 +828,20 @@
   .history-button[data-dot="live"]::after, .conversation-dot[data-status="live"] { animation: none; }
 }
 .conversation-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Touch ----------
+ * Fingers, not a cursor: every control in the assistant is at least 40px to tap (the desktop sizes are
+ * sized for a pointer), and inputs stay at 16px so iOS doesn't zoom the page when one is focused.
+ */
+@media (pointer: coarse) {
+  .assistant-composer input,
+  .assistant[data-open="false"] .assistant-composer input { font-size: 1rem; }
+  .assistant .icon-button { min-width: 2.5rem; min-height: 2.5rem; }
+  .icon-button.feedback-button { width: 2.5rem; height: 2.5rem; }
+  .thinking-toggle, .sources-toggle { min-height: 2.5rem; }
+  .source-chip { min-height: 2.25rem; padding-block: 0.375rem; }
+  .turn-context { min-height: 2rem; padding-block: 0.375rem; }
+  .sheet-handle { height: 1.75rem; }
+  .conversation-actions .icon-button { width: 2.5rem; height: 2.5rem; }
+  .selection-ask button { min-height: 2.75rem; }
+}

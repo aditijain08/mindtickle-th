@@ -27,7 +27,7 @@ export function SurfaceHeader({
   return (
     <header className="assistant-header">
       <Icons.sparkles data-icon="inline-start" className="assistant-mark" aria-hidden="true" />
-      <h2 className="assistant-title" id="assistant-title" tabIndex={-1}>{title}</h2>
+      <h2 className="assistant-title" id="assistant-title" data-truncate tabIndex={-1}>{title}</h2>
       {hasConversations ? (
         <button
           id="assistant-history-button"

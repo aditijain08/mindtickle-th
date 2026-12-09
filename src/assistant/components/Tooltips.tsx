@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-type Shown = { text: string; key?: string; target: HTMLElement };
+type Shown = { text: string; key?: string; target: HTMLElement; truncated?: boolean };
 
 /** Where tooltips are offered: the assistant and the selection menu. */
 const SCOPE = ".assistant, .selection-ask";
@@ -14,8 +14,13 @@ const WARM_FOR = 400;
  * `data-tooltip-key`, e.g. "Esc"). It shows after a short hover, or at once on
  * keyboard focus, and hides on Escape, a press, scroll or moving away.
  *
- * Every control already has an aria-label with the same words, so the tooltip is
- * hidden from assistive technology rather than read twice.
+ * Text cut off with an ellipsis (marked `data-truncate`) shows its whole text the
+ * same way, only while it is actually cut off: on hover over it, or when the
+ * keyboard reaches the control it sits in.
+ *
+ * Every control already has an aria-label with the same words, and truncated text
+ * is whole in the DOM, so the tooltip is hidden from assistive technology rather
+ * than read twice.
  */
 export function Tooltips() {
   const [shown, setShown] = useState<Shown | null>(null);
@@ -25,12 +30,27 @@ export function Tooltips() {
   useEffect(() => {
     let timer: number | undefined;
     let lastHiddenAt = 0;
+    const isCut = (element: HTMLElement) => element.scrollWidth > element.clientWidth + 1;
     const targetOf = (node: EventTarget | null) => {
-      const element = node instanceof Element ? node.closest<HTMLElement>("[data-tooltip]") : null;
-      return element && element.closest(SCOPE) && element.dataset.tooltip ? element : null;
+      const element = node instanceof Element ? node.closest<HTMLElement>("[data-tooltip], [data-truncate]") : null;
+      if (!element || !element.closest(SCOPE)) return null;
+      if (element.dataset.truncate !== undefined) {
+        if (isCut(element)) return element;
+        // Whole text: the control it sits in may have a tooltip of its own ("Open the call").
+        const control = element.parentElement?.closest<HTMLElement>("[data-tooltip]");
+        return control && control.closest(SCOPE) && control.dataset.tooltip ? control : null;
+      }
+      return element.dataset.tooltip ? element : null;
+    };
+    // A focused control without its own tooltip offers the cut-off text inside it (a conversation's title).
+    const cutInside = (node: EventTarget | null) => {
+      const element = node instanceof Element ? node.querySelector<HTMLElement>("[data-truncate]") : null;
+      return element && element.closest(SCOPE) && isCut(element) ? element : null;
     };
     const show = (target: HTMLElement) =>
-      setShown({ text: target.dataset.tooltip!, key: target.dataset.tooltipKey, target });
+      target.dataset.truncate !== undefined
+        ? setShown({ text: target.textContent ?? "", target, truncated: true })
+        : setShown({ text: target.dataset.tooltip!, key: target.dataset.tooltipKey, target });
     const hide = () => {
       window.clearTimeout(timer);
       if (shownRef.current) lastHiddenAt = Date.now();
@@ -47,13 +67,17 @@ export function Tooltips() {
       else timer = window.setTimeout(() => show(target), HOVER_DELAY);
     };
     const onPointerOut = (event: PointerEvent) => {
-      const from = targetOf(event.target);
-      if (!from || (event.relatedTarget instanceof Node && from.contains(event.relatedTarget))) return;
+      // The element showing (or about to show) a tooltip: leaving it hides that tooltip.
+      const from = shownRef.current?.target ?? targetOf(event.target);
+      if (!from || !(event.target instanceof Node) || !from.contains(event.target)) return;
+      if (event.relatedTarget instanceof Node && from.contains(event.relatedTarget)) return;
       hide();
     };
     const onFocusIn = (event: FocusEvent) => {
-      const target = targetOf(event.target);
-      if (target && target.matches(":focus-visible")) show(target);
+      if (!(event.target instanceof HTMLElement) || !event.target.matches(":focus-visible")) return;
+      // Cut-off text inside the control first: its whole text is what the keyboard can't otherwise see.
+      const target = cutInside(event.target) ?? targetOf(event.target);
+      if (target) show(target);
     };
     // Escape closes only the tooltip when one is showing (WCAG 1.4.13), not the assistant behind it.
     const onKeyDown = (event: KeyboardEvent) => {
@@ -100,7 +124,9 @@ export function Tooltips() {
     const gap = 6;
     const above = anchor.top - height - gap >= 8;
     const top = above ? anchor.top - height - gap : anchor.bottom + gap;
-    const left = Math.min(Math.max(8, anchor.left + anchor.width / 2 - width / 2), window.innerWidth - width - 8);
+    // Whole text lines up with the cut-off text it completes; a control's label is centred on the control.
+    const start = shown.truncated ? anchor.left - 8 : anchor.left + anchor.width / 2 - width / 2;
+    const left = Math.min(Math.max(8, start), window.innerWidth - width - 8);
     setPosition({ top, left, side: above ? "above" : "below" });
   }, [shown]);
 
@@ -111,6 +137,7 @@ export function Tooltips() {
       className="assistant-tooltip"
       aria-hidden="true"
       data-side={position?.side}
+      data-truncated={shown.truncated || undefined}
       style={position ? { top: position.top, left: position.left } : { visibility: "hidden", top: 0, left: 0 }}
     >
       {shown.text}

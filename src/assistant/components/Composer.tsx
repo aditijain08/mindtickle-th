@@ -163,7 +163,7 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
           {quote ? (
             <span className="context-chip" data-kind="quote">
               <Icons.transcript aria-hidden="true" />
-              <span className="context-chip-label">“{quote.text}”</span>
+              <span className="context-chip-label" data-truncate>“{quote.text}”</span>
               <span className="context-chip-meta">{quote.label}</span>
               <button
                 className="context-chip-remove"
@@ -267,11 +267,25 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
         {dictation.isListening ? <Icons.listening data-icon="inline-only" /> : <Icons.mic data-icon="inline-only" />}
       </button>
       {isLive && isEmpty ? (
-        <button className="icon-button primary" type="button" aria-label="Stop answer" data-tooltip="Stop answer" data-tooltip-key="Esc" onClick={onStop}>
+        // Keyed apart from the send button: stopping puts the question back in the input, and a reused element
+        // would turn into the submit button before this click's default action, sending the question again.
+        <button
+          key="stop"
+          className="icon-button primary"
+          type="button"
+          aria-label="Stop answer"
+          data-tooltip="Stop answer"
+          data-tooltip-key="Esc"
+          onClick={(event) => {
+            event.preventDefault();
+            onStop();
+          }}
+        >
           <Icons.stop data-icon="inline-only" className="stop-icon" />
         </button>
       ) : (
         <button
+          key="send"
           className="icon-button primary"
           type="submit"
           aria-label={offered ? `Ask: ${offered}` : `Ask ${ASSISTANT_NAME}`}

@@ -72,6 +72,12 @@ Aria AI is a coaching assistant inside the Mindtickle platform, used by Jordan A
 
 ### 7. Polish
 - Tooltips on every icon: after a short hover, or at once on keyboard focus. Shortcut keys are shown (Enter, Esc).
+- Text cut off with an ellipsis (conversation titles, the header title, call and source names, a quote) shows its whole text in a tooltip on hover, or when the keyboard reaches its control. Only while it is actually cut off.
+
+### 8. Phones and tablets
+- **Phone (under 760px):** the pill runs edge to edge; open, it is the bottom sheet. Every control is at least 40px to tap (`pointer: coarse`), inputs stay at 16px so iOS doesn't zoom, and the sheet and pill lift above the on-screen keyboard (Android resizes the page; on iOS a visual-viewport offset does it).
+- **Tablet with the side panel:** the page and the answer adapt to the room they have, not the window: transcript lines put the words under the speaker, coaching scores go under the skill, and long source names shorten with an ellipsis instead of pushing cards past the edge.
+- Hover-only controls (archive, delete) are always shown on touch screens.
 - One floating box, a white panel, and room under the last message (3rem floating, 4.5rem panel).
 
 ## Escape rule
@@ -127,10 +133,10 @@ The thread is deliberately not `role="log"`, which would read every chunk.
 | Case | Handling |
 | --- | --- |
 | The backend errors mid-answer | The turn is marked **failed**: "Something went wrong.", what arrived is kept, and **Ask again** appears. It is announced. |
-| Jordan stops while it is still thinking | The question is taken back into the input (with its quote, if any), as if never sent. Announced: "Your question is back in the input". |
+| Jordan stops while it is still thinking | The question is taken back into the input (with its quote, if any), as if never sent. Announced: "Your question is back in the input". (The stop and send buttons are separate elements, so the click that stops can't also send the returned question.) |
 | Jordan stops mid-answer, or reloads mid-stream | **Stopped**: "The answer above is incomplete.", **Ask again**, and the question waits in the input. A reload never leaves a turn stuck "thinking". |
 | A new question while one is answering | The old stream is aborted (one AbortController) and marked stopped. |
-| Switching conversation mid-answer | The answer stops; "Stopped the answer in progress" is announced. |
+| Switching conversation mid-answer | The answer keeps coming in the background, marked in the history ("Answering", then "New answer"). |
 | A question the mock can't answer | It says what it can answer and offers a suggestion, rather than guessing. |
 | Saved data that no longer fits the types | A bad rating is dropped without losing the conversation; unreadable storage starts fresh. |
 | Too many conversations | Capped (6 active, 10 archived); the oldest go first. |
@@ -147,6 +153,7 @@ The thread is deliberately not `role="log"`, which would read every chunk.
 | Voice unavailable, blocked or offline | A specific, dismissible note. The next press tries again, since permission or the connection can come back. |
 | A selection inside the assistant, an input, or only whitespace | No menu. |
 | A long call title in the pill | Short hints ("…about this call") so the pill never truncates. |
+| More conversations than fit in a short window | The history list scrolls (it is the dropdown's only scroller, so the wheel and touch reach it). |
 | An empty assistant opened only to browse | Closes again when Jordan clicks or tabs away. |
 
 ## Architecture (for extending it)

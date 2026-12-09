@@ -81,12 +81,11 @@ export function ConversationList({ conversations, currentId, liveIds, unreadIds,
               >
                 <span className="conversation-title">
                   {status ? <span className="conversation-dot" data-status={status} aria-hidden="true" /> : null}
-                  <span className="conversation-title-text">{conversation.title}</span>
+                  <span className="conversation-title-text" data-truncate>{conversation.title}</span>
                 </span>
                 <span className="conversation-meta">
                   {status === "live" ? <span className="conversation-status">Answering · </span> : null}
                   {status === "unread" ? <span className="conversation-status">New answer · </span> : null}
-                  {isCurrent ? <span className="conversation-now">Open now · </span> : null}
                   {whenLabel(conversation.updatedAt)} · {questions} {questions === 1 ? "question" : "questions"}
                 </span>
               </button>

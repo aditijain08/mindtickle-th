@@ -16,6 +16,7 @@ import { Thread } from "./assistant/components/Thread";
 import { ZeroState } from "./assistant/components/ZeroState";
 import { currentConversation, isLive } from "./assistant/reducer";
 import type { AskContext, EvidenceSource, Feedback, Form, SheetSize, Turn } from "./assistant/types";
+import { useKeyboardInset } from "./assistant/useKeyboardInset";
 import { NARROW_QUERY, prefersReducedMotion, scrollBehavior, useMediaQuery } from "./assistant/usePrefersReducedMotion";
 import "./assistant/assistant.css";
 import type { Route } from "./shell/router";
@@ -42,6 +43,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
   const conversation = useAssistantState(currentConversation);
   const conversations = useAssistantState((state) => state.conversations);
   const actions = useAssistantActions();
+  useKeyboardInset();
   const isNarrow = useMediaQuery(NARROW_QUERY);
 
   const rootRef = useRef<HTMLDivElement>(null);

@@ -51,7 +51,7 @@ export function SourcesList({ artifact, moments, id, onOpenSource }: SourcesList
                 if (isPlainClick(event)) onOpenSource(moments, Math.max(0, index));
               }}
             >
-              <span className="sources-title">{call.callTitle}</span>
+              <span className="sources-title" data-truncate>{call.callTitle}</span>
               <span className="sources-detail">
                 <time dateTime={call.date}>{formatDate(call.date)}</time>
                 {call.count > 1 ? ` · ${call.count} lines` : ""}

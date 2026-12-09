@@ -90,7 +90,7 @@ function ReviewedCalls() {
       {reviewableCalls().map((call, index) => (
         <li key={call.id} style={{ "--i": index } as CSSProperties}>
           <a href={href({ name: "call", id: call.id })}>
-            <span className="reviewed-call-title">{call.title}</span>
+            <span className="reviewed-call-title" data-truncate>{call.title}</span>
             <time dateTime={call.date}>{formatDate(call.date)}</time>
           </a>
         </li>
