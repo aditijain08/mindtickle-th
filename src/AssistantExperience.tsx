@@ -18,7 +18,7 @@ import { currentConversation, isLive } from "./assistant/reducer";
 import type { AskContext, EvidenceSource, Feedback, Form, SheetSize, Turn } from "./assistant/types";
 import { useKeyboardInset } from "./assistant/useKeyboardInset";
 import { NARROW_QUERY, prefersReducedMotion, scrollBehavior, useMediaQuery } from "./assistant/usePrefersReducedMotion";
-import { focusInput, isTouch } from "./assistant/touch";
+import { focusInput } from "./assistant/touch";
 import "./assistant/assistant.css";
 import type { Route } from "./shell/router";
 
@@ -160,16 +160,29 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
   }, [isSheet, sheetSize, isFloatingOpen]);
 
   // Full height is modal: the page behind is inert, and focus moves into the sheet if it was left on the page.
+  // It lands on the sheet itself, not the input: expanding is for reading, and the input would raise the
+  // keyboard on a phone. Tapping the input is what types.
   useEffect(() => {
     if (!isModal) return;
     const background = [...document.querySelectorAll<HTMLElement>(".sidebar, .main")];
     background.forEach((element) => (element.inert = true));
-    if (!rootRef.current?.contains(document.activeElement)) {
-      if (isTouch()) (document.activeElement as HTMLElement | null)?.blur(); // no keyboard until Jordan taps the input
-      else inputRef.current?.focus({ preventScroll: true });
-    }
+    if (!rootRef.current?.contains(document.activeElement)) rootRef.current?.focus({ preventScroll: true });
     return () => background.forEach((element) => (element.inert = false));
   }, [isModal]);
+
+  // On a phone the sheet is in the way of the page: a tap anywhere outside it (the page, or the dimmed
+  // backdrop of the full sheet) puts it away. The conversation is kept in the pill.
+  const collapseRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (!isSheet) return;
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Element;
+      if (rootRef.current?.contains(target) || target.closest?.(".selection-ask, dialog[open], [role='tooltip']")) return;
+      collapseRef.current();
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [isSheet]);
 
   // Reviewing ends when Jordan goes somewhere other than the call being reviewed. Runs on route changes only:
   // a chip click sets the moment first and navigates second, so it always arrives on a matching route.
@@ -216,6 +229,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     if (isNarrow && isPanel) actions.setForm("inline");
   }, [isNarrow, isPanel, actions]);
 
+  collapseRef.current = () => collapse();
   function collapse() {
     actions.setForm("collapsed");
     setQuote(null); // a quote is only sent while it can be seen above the input
@@ -537,6 +551,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
       data-entered-from={enteredFrom ?? undefined}
       data-dock-cue={dockCue && isPanel ? true : undefined}
       role={isModal ? "dialog" : undefined}
+      tabIndex={isModal ? -1 : undefined}
       aria-modal={isModal || undefined}
       aria-labelledby={isModal ? "assistant-title" : undefined}
       style={isPanelShown ? ({ "--assistant-panel-w": `${panelWidth}px` } as CSSProperties) : undefined}
@@ -550,7 +565,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
       ) : null}
       {isModal
         ? createPortal(
-            <div className="assistant-scrim" aria-hidden="true" onClick={shrinkSheet} />,
+            <div className="assistant-scrim" aria-hidden="true" />,
             document.body,
           )
         : null}

@@ -89,4 +89,28 @@ test.describe("Phone", () => {
     await input.tap();
     expect(await typing()).toBe(true);
   });
+
+  test("M8 a tap outside the sheet puts it away; expanding it doesn't raise the keyboard", async ({ page }) => {
+    await fresh(page);
+    const sheet = page.locator(".assistant");
+    const typing = () => page.evaluate((selector) => document.activeElement === document.querySelector(selector), INPUT);
+    await page.locator(INPUT).tap();
+    await page.locator(".suggestion").first().tap();
+    await waitForAnswer(page);
+    // Full sheet: a tap on the dimmed page behind it puts it away.
+    await page.touchscreen.tap(page.viewportSize()!.width / 2, 20);
+    await expect(sheet).toHaveAttribute("data-form", "collapsed");
+    // Back, shrunk to half, then a tap on the page above it: put away again.
+    await page.locator(INPUT).tap();
+    await page.locator(".sheet-handle").tap();
+    await expect(sheet).toHaveAttribute("data-sheet", "half");
+    await page.touchscreen.tap(page.viewportSize()!.width / 2, 100);
+    await expect(sheet).toHaveAttribute("data-form", "collapsed");
+    // Expanding from half to full lands on the sheet, not the input.
+    await page.locator(INPUT).tap();
+    await page.locator(".sheet-handle").tap();
+    await page.locator(".sheet-handle").tap();
+    await expect(sheet).toHaveAttribute("data-sheet", "full");
+    expect(await typing()).toBe(false);
+  });
 });

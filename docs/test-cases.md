@@ -84,3 +84,4 @@ Run the automated cases:
 | M5 | Use a real iPhone with the on-screen keyboard | The pill and sheet stay above the keyboard. | Manual |
 | M6 | Select text by long-press on a touch screen | Aria AI's menu doesn't fight the system's own selection menu. | Manual |
 | M7 | Tap the pill, a suggestion, then the pill again; then tap the open input | Only the last tap focuses the input (and raises the keyboard). After asking, a typed question's keyboard goes away so the answer can be read. | E2E |
+| M8 | With the sheet open (half or full), tap the page outside it; then expand a half sheet to full | A tap outside puts the sheet away (the conversation stays in the pill). Expanding moves focus to the sheet, not the input, so no keyboard. | E2E |

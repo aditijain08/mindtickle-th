@@ -841,6 +841,9 @@
 }
 .conversation-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* The full sheet takes focus itself when it opens (not the input, so no keyboard): no ring around the whole sheet. */
+.assistant[tabindex="-1"]:focus { outline: none; }
+
 /* ---------- Touch ----------
  * Fingers, not a cursor: every control in the assistant is at least 40px to tap (the desktop sizes are
  * sized for a pointer), and inputs stay at 16px so iOS doesn't zoom the page when one is focused.
