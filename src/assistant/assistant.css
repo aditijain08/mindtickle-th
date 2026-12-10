@@ -854,6 +854,12 @@
 /* The full sheet takes focus itself when it opens (not the input, so no keyboard): no ring around the whole sheet. */
 .assistant[tabindex="-1"]:focus { outline: none; }
 
+/* Phone-sized or touch: the conversation reads at the input's size (16px, the least that keeps iOS from
+ * zooming into the input), so what is typed and what is read are the same size. */
+@media (max-width: 760px), (pointer: coarse) {
+  .answer-text, .turn-prompt { font-size: 1rem; }
+}
+
 /* ---------- Touch ----------
  * Fingers, not a cursor: every control in the assistant is at least 40px to tap (the desktop sizes are
  * sized for a pointer), and inputs stay at 16px so iOS doesn't zoom the page when one is focused.
@@ -861,8 +867,6 @@
 @media (pointer: coarse) {
   .assistant-composer input,
   .assistant[data-open="false"] .assistant-composer input { font-size: 1rem; }
-  /* The conversation reads at the input's size (16px), so typing and reading look the same on a phone. */
-  .answer-text, .turn-prompt { font-size: 1rem; }
   .assistant .icon-button { min-width: 2.5rem; min-height: 2.5rem; }
   .icon-button.feedback-button { width: 2.5rem; height: 2.5rem; }
   .thinking-toggle, .sources-toggle { min-height: 2.5rem; }

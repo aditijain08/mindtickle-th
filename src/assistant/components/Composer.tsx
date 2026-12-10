@@ -42,6 +42,8 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
   const [draft, setDraft] = useState("");
   const isEmpty = !draft.trim();
   const clickOpened = useRef(false);
+  /** One use: the focus that the opening tap on touch brings is let go (no keyboard). */
+  const blurOpeningFocus = useRef(false);
   const offered = isOpen && isEmpty ? suggestion : undefined;
 
   // Dictation adds to what is already typed; the final words stay in the input to check and send.
@@ -209,6 +211,9 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
         value={draft}
         autoComplete="off"
         enterKeyHint="send" // the on-screen keyboard's Enter key reads "Send"
+        // On touch, the closed pill is a button in effect: tapping it opens (or asks) and must not raise the
+        // keyboard, which some phones do even when the tap's default is prevented. Read-only fields get none.
+        readOnly={!isOpen && isTouch()}
         placeholder={placeholder}
         onChange={(event) => {
           // Typing takes over from dictation, so later words can't overwrite the edit.
@@ -216,9 +221,17 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
           setDraft(event.target.value);
           setVoiceNote(null);
         }}
-        onFocus={() => onOpen("focus")}
-        onPointerDown={() => {
+        onFocus={(event) => {
+          // Focused by the tap that opened the pill (see readOnly): let go, so the next tap is the one that types.
+          if (blurOpeningFocus.current) {
+            blurOpeningFocus.current = false;
+            event.currentTarget.blur();
+          }
+          onOpen("focus");
+        }}
+        onPointerDown={(event) => {
           clickOpened.current = !isOpen;
+          blurOpeningFocus.current = !isOpen && event.pointerType !== "mouse" && isTouch();
           onOpen("click");
         }}
         onTouchEnd={(event) => {
