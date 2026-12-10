@@ -50,7 +50,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
   const isNarrow = useMediaQuery(NARROW_QUERY);
 
   const rootRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const [announcement, setAnnouncement] = useState<{ message: string; key: number }>();
   const enteredFrom = useEnteredFrom(form);
   // The conversation history: a dropdown from the header's history button, over the conversation.

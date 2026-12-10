@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useDictation, type DictationEvent } from "../useDictation";
 import { Icons } from "../../icons";
 import { ASSISTANT_NAME } from "../brand";
@@ -37,7 +37,7 @@ const UNSUPPORTED = "Voice input isn't available in this browser. Type your ques
  * The input. It is always mounted: collapsed it is a slim pill (its buttons appear
  * on focus); open, it stays where it was and the conversation card grows above it.
  */
-export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Composer(
+export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function Composer(
   { isOpen, isLive, hasConversation, keyboardOnOpen, hint, status, suggestion, quote, onRemoveQuote, restore, onAsk, onStop, onOpen, onAnnounce },
   inputRef,
 ) {
@@ -78,7 +78,7 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
 
   // Back to the input when dictation ends, unless Jordan has moved on to something else.
   function focusInput() {
-    const input = document.getElementById("assistant-prompt") as HTMLInputElement | null;
+    const input = document.getElementById("assistant-prompt") as HTMLTextAreaElement | null;
     const active = document.activeElement;
     const stayedHere = !active || active === document.body || !!input?.form?.contains(active) || !!active.closest(".composer-context");
     if (!stayedHere || isTouch()) return; // spoken, not typed: no on-screen keyboard
@@ -109,10 +109,10 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
   useEffect(() => {
     if (!restore) return;
     // Anything typed while it was thinking is kept, after the question.
-    const typed = (document.getElementById("assistant-prompt") as HTMLInputElement | null)?.value.trim() ?? "";
+    const typed = (document.getElementById("assistant-prompt") as HTMLTextAreaElement | null)?.value.trim() ?? "";
     const text = typed ? `${restore.text} ${typed}` : restore.text;
     setDraft(text);
-    const input = document.getElementById("assistant-prompt") as HTMLInputElement | null;
+    const input = document.getElementById("assistant-prompt") as HTMLTextAreaElement | null;
     // On touch the keyboard waits for a tap on the input (the question is there, ready to send or edit).
     if (isTouch()) return;
     requestAnimationFrame(() => {
@@ -127,6 +127,16 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
     const timer = window.setTimeout(() => setVoiceNote(null), 8000);
     return () => window.clearTimeout(timer);
   }, [voiceNote]);
+
+  // The box fits its text (or its placeholder), up to three lines, then scrolls inside: nothing is cut off.
+  // CSS does it where field-sizing is supported; elsewhere it is measured here (from the typed text).
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  useLayoutEffect(() => {
+    const element = textareaRef.current;
+    if (!element || CSS.supports?.("field-sizing", "content")) return;
+    element.style.height = "auto";
+    element.style.height = `${element.scrollHeight}px`; // max-height (CSS) caps it at three lines
+  });
 
   const placeholder = dictation.isListening ? "Listening…" : isOpen ? suggestion ?? `Ask ${ASSISTANT_NAME} anything` : status?.text ?? hint;
 
@@ -207,9 +217,14 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
       <label className="sr-only" htmlFor="assistant-prompt">
         Ask {ASSISTANT_NAME}
       </label>
-      <input
+      <textarea
         id="assistant-prompt"
-        ref={inputRef}
+        ref={(element) => {
+          textareaRef.current = element;
+          if (typeof inputRef === "function") inputRef(element);
+          else if (inputRef) inputRef.current = element;
+        }}
+        rows={1}
         value={draft}
         autoComplete="off"
         enterKeyHint="send" // the on-screen keyboard's Enter key reads "Send"
@@ -267,6 +282,12 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
           if (event.key === "Enter" && isEmpty && !isOpen) {
             event.preventDefault();
             onOpen("click");
+            return;
+          }
+          // Enter asks; Shift+Enter starts a new line (the box grows to three lines, then scrolls).
+          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            event.currentTarget.form?.requestSubmit();
           }
         }}
         aria-describedby={describedBy}

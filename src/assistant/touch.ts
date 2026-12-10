@@ -6,7 +6,7 @@ export const isTouch = () => typeof window !== "undefined" && window.matchMedia(
  * free, so it always happens. On touch it would raise the on-screen keyboard over the answer they want to
  * read, so the keyboard only comes up when they tap the input themselves; if it is up, it goes away.
  */
-export function focusInput(input: HTMLInputElement | null | undefined) {
+export function focusInput(input: HTMLTextAreaElement | null | undefined) {
   if (!input) return;
   if (isTouch()) {
     if (document.activeElement === input) input.blur();
@@ -27,7 +27,7 @@ if (typeof document !== "undefined") {
  * Run `then` once the on-screen keyboard has gone, so two things don't move at once (the keyboard sliding
  * away while the sheet changes height). If the input isn't being typed in, it runs at once.
  */
-export function afterKeyboardCloses(input: HTMLInputElement | null | undefined, then: () => void) {
+export function afterKeyboardCloses(input: HTMLTextAreaElement | null | undefined, then: () => void) {
   // The tap that got here may already have taken focus from the input (Android does): its keyboard is
   // still on its way down, so that counts too.
   const typing = !!input && document.activeElement === input;
