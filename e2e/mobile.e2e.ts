@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ask, FIRST_QUESTION, fresh, INPUT, waitForAnswer } from "./helpers";
+import { ask, FIRST_QUESTION, fresh, INPUT, latestTurn, waitForAnswer } from "./helpers";
 
 // Phone (Pixel 7, touch). Test case ids match docs/test-cases.md.
 
@@ -179,6 +179,7 @@ test.describe("Phone", () => {
     // The pill names the question it will ask.
     await expect(input).toHaveAttribute("placeholder", /^Explain this moment: “/);
     await expect(page.locator(".selection-ask")).toHaveCount(0); // the browser's own menu has that spot
+    await expect(page.locator(".touch-ask")).toBeVisible(); // "Ask Aria AI", just above the pill
     await input.tap();
     await expect(page.locator(".assistant")).toHaveAttribute("data-sheet", "full");
     await expect(page.locator(".turn-prompt").first()).toContainText("Explain this moment");
@@ -189,5 +190,76 @@ test.describe("Phone", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator(".assistant")).toHaveAttribute("data-form", "collapsed");
     await expect(input).not.toHaveAttribute("placeholder", /“/);
+  });
+
+  test("M12 opening with nothing to pick from (no suggestions) puts Jordan in the input, keyboard up", async ({ page }) => {
+    await fresh(page);
+    const input = page.locator(INPUT);
+    const sheet = page.locator(".assistant");
+    await input.tap();
+    await page.locator(".suggestion").first().tap();
+    // Stopped part-way: no follow-up suggestions, only the input to ask again.
+    await expect(latestTurn(page).locator(".answer-text")).not.toBeEmpty();
+    await page.keyboard.press("Escape");
+    await expect(latestTurn(page)).toHaveAttribute("data-phase", "stopped");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveAttribute("data-form", "collapsed");
+    await input.tap();
+    await expect(sheet).toHaveAttribute("data-open", "true");
+    await expect(input).toBeFocused();
+  });
+
+  test("M13 tooltips don't show by themselves on touch; press and hold shows one", async ({ page }) => {
+    await fresh(page);
+    await page.locator(INPUT).tap();
+    await page.locator(".suggestion").first().tap();
+    await waitForAnswer(page);
+    const history = page.locator("#assistant-history-button");
+    await history.focus(); // focus moved by the app (as after closing the history)
+    await page.waitForTimeout(700);
+    await expect(page.locator(".assistant-tooltip")).toHaveCount(0);
+    const box = (await history.boundingBox())!;
+    const at = { pointerType: "touch", pointerId: 7, isPrimary: true, bubbles: true, clientX: box.x + 5, clientY: box.y + 5 };
+    await history.dispatchEvent("pointerdown", at);
+    await page.waitForTimeout(700);
+    await expect(page.locator(".assistant-tooltip")).toBeVisible();
+    await history.dispatchEvent("pointerup", at);
+    await expect(page.locator(".assistant-tooltip")).toHaveCount(0, { timeout: 4000 });
+  });
+
+  test("M14 \"Ask Aria AI\" for selected text opens with the quote and its questions, no keyboard", async ({ page }) => {
+    await fresh(page, "#/calls/c2");
+    await page.evaluate(() => {
+      const text = document.querySelector(".transcript-row p") ?? document.querySelector(".transcript-row")!;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      getSelection()!.removeAllRanges();
+      getSelection()!.addRange(range);
+    });
+    await page.locator(".touch-ask").tap();
+    await expect(page.locator(".assistant")).toHaveAttribute("data-form", "sheet");
+    await expect(page.locator(".context-chip[data-kind='quote']")).toBeVisible();
+    await expect(page.locator(".suggestion").first()).toBeVisible();
+    await expect(page.locator(INPUT)).not.toBeFocused();
+    await expect(page.locator(".touch-ask")).toHaveCount(0);
+  });
+
+  test("M15 after a citation drops the sheet to half, the conversation keeps that citation in view", async ({ page }) => {
+    await fresh(page);
+    await page.locator(INPUT).tap();
+    await page.locator(".suggestion").first().tap();
+    await waitForAnswer(page);
+    const chip = page.locator(".coaching-card .source-chip").last();
+    await chip.scrollIntoViewIfNeeded();
+    await chip.tap();
+    await expect(page.locator(".assistant")).toHaveAttribute("data-sheet", "half");
+    await expect
+      .poll(async () => {
+        const box = (await chip.boundingBox())!;
+        const view = (await page.locator(".assistant-thread").boundingBox())!;
+        return box.y >= view.y - 1 && box.y + box.height <= view.y + view.height + 1;
+      })
+      .toBe(true);
   });
 });

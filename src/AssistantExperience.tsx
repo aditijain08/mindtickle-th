@@ -12,6 +12,7 @@ import { LiveRegion } from "./assistant/components/LiveRegion";
 import { isPagePrompt, pageHint, pageKey, startersFor } from "./assistant/pageSuggestions";
 import { clampPanelWidth, loadPanelWidth, maxPanelWidth, PanelResizer, savePanelWidth } from "./assistant/components/PanelResizer";
 import { SurfaceHeader } from "./assistant/components/SurfaceHeader";
+import { Icons } from "./icons";
 import { Thread } from "./assistant/components/Thread";
 import { ZeroState } from "./assistant/components/ZeroState";
 import { currentConversation, isLive } from "./assistant/reducer";
@@ -313,8 +314,13 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     actions.openSource(turnId, moments, index);
     const moment = moments[index];
     if (isNarrow) {
-      // One thing at a time: the keyboard goes first, then the sheet drops to half so the line shows above it.
-      afterKeyboardCloses(inputRef.current, () => setSheetSize("half"));
+      // One thing at a time: the keyboard goes first, then the sheet drops to half so the line shows above it,
+      // then the conversation brings the citation that was tapped back into view (the shorter sheet hid it).
+      const chip = pressedRef.current;
+      afterKeyboardCloses(inputRef.current, () => {
+        setSheetSize("half");
+        afterSheetSettles(() => keepInView(chip));
+      });
       announce(`Showing the call above. ${ASSISTANT_NAME} is at half height.`);
     } else if (form === "inline" && moment) {
       const alreadyThere = route.name === "call" && route.id === moment.callId && route.t === moment.timestamp;
@@ -327,6 +333,53 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
         lineToCheck.current = { callId: moment.callId, timestamp: moment.timestamp };
       }
     }
+  }
+
+  // The citation last pressed in the conversation (a tap doesn't focus links on iOS, so it is noted here).
+  const pressedRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const note = (event: Event) => {
+      pressedRef.current = (event.target as Element).closest?.<HTMLElement>(".assistant-thread a, .assistant-thread button") ?? null;
+    };
+    root.addEventListener("pointerdown", note, true);
+    root.addEventListener("click", note, true);
+    return () => {
+      root.removeEventListener("pointerdown", note, true);
+      root.removeEventListener("click", note, true);
+    };
+  }, []);
+
+  /** Once the sheet has finished changing height (or at once, with reduced motion). */
+  function afterSheetSettles(then: () => void) {
+    const root = rootRef.current;
+    if (!root || prefersReducedMotion()) return void requestAnimationFrame(then);
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      root.removeEventListener("transitionend", onEnd);
+      then();
+    };
+    const onEnd = (event: TransitionEvent) => {
+      if (event.target === root && event.propertyName === "height") finish();
+    };
+    root.addEventListener("transitionend", onEnd);
+    window.setTimeout(finish, 600);
+  }
+
+  /** Scroll the conversation (not the page) so this element sits in the middle of what is visible. */
+  function keepInView(element: HTMLElement | null) {
+    const thread = element?.closest<HTMLElement>(".assistant-thread");
+    if (!element || !thread || !element.isConnected) return;
+    const box = element.getBoundingClientRect();
+    const view = thread.getBoundingClientRect();
+    if (box.top >= view.top && box.bottom <= view.bottom) return; // already in view
+    thread.scrollTo({
+      top: thread.scrollTop + box.top - view.top - (view.height - box.height) / 2,
+      behavior: scrollBehavior(prefersReducedMotion()),
+    });
   }
 
   function dockForLine(row: HTMLElement) {
@@ -585,6 +638,16 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
   // The first one waits in the input, ready to send; chips only when there is a choice.
   const inputSuggestion = isOpen ? suggestions[0] : undefined;
 
+  // Will opening show questions to tap (chips)? Then, on a phone, the tap that opens keeps the keyboard down:
+  // the next step is likely a chip. With nothing to pick from, the input is all there is, so that same tap
+  // puts Jordan in it, keyboard up. (Decided before the tap: iOS only raises the keyboard within it.)
+  const opensFresh = !conversation || movedPage;
+  const opensWithChoices = touchSelection
+    ? true // the pill asks the selection's question, or opens with its questions
+    : opensFresh
+      ? (quote ? quotePrompts(quote) : startersFor(route).prompts).length > 0
+      : lastTurn?.phase === "done" && lastTurn.suggestions.length > 1; // a single one waits in the input instead
+
   return (
     <div
       ref={rootRef}
@@ -615,14 +678,23 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
             document.body,
           )
         : null}
-      {isSheet && conversation ? (
+      {isSheet ? (
+        // Always there on the sheet: it says the sheet can be dragged. Before a conversation there is no full
+        // height, so tapping it puts the sheet away.
         <button
           className="sheet-handle"
           type="button"
-          aria-label={sheetSize === "full" ? `Shrink ${ASSISTANT_NAME} to half height` : `Expand ${ASSISTANT_NAME} to full height`}
+          aria-label={
+            !conversation
+              ? `Minimize ${ASSISTANT_NAME}`
+              : sheetSize === "full"
+                ? `Shrink ${ASSISTANT_NAME} to half height`
+                : `Expand ${ASSISTANT_NAME} to full height`
+          }
           onClick={() => {
             if (sheetDrag.consumeDrag()) return; // the end of a drag, not a tap
-            setSheetSize((size) => (size === "full" ? "half" : "full"));
+            if (!conversation) collapse();
+            else setSheetSize((size) => (size === "full" ? "half" : "full"));
           }}
         >
           <span aria-hidden="true" />
@@ -700,6 +772,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
         isOpen={isOpen}
         isLive={isAnswering}
         hasConversation={!!conversation && !movedPage}
+        keyboardOnOpen={!opensWithChoices}
         hint={
           touchSelection
             ? touchPrompt
@@ -749,11 +822,32 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
           const fresh = !!conversation && movedPage;
           if (fresh) actions.newConversation();
           actions.setForm("inline");
-          if (reason === "click") focusInput(inputRef.current);
+          // On a phone with nothing to pick from, the tap itself focuses the input (see opensWithChoices).
+          if (reason === "click" && !(isTouch() && !opensWithChoices)) focusInput(inputRef.current);
           if (fresh) announce(`New conversation for this page. “${conversation.title}” is in your conversation history.`);
           else if (conversation) announce(`Showing your conversation, “${conversation.title}”.`);
         }}
       />
+
+      {touchSelection && !isOpen
+        ? createPortal(
+            // Touch: selected text gets a plain "Ask Aria AI" button just above the pill, clear of the browser's
+            // own menu by the selection. It opens with the quote and questions about it (no keyboard).
+            <button
+              type="button"
+              className="touch-ask"
+              onPointerDown={(event) => event.preventDefault()} // keep the selection while tapping
+              onClick={() => {
+                window.getSelection()?.removeAllRanges();
+                attachSelection(touchSelection);
+              }}
+            >
+              <Icons.sparkles aria-hidden="true" />
+              Ask {ASSISTANT_NAME}
+            </button>,
+            document.body,
+          )
+        : null}
 
       <LiveRegion turn={lastTurn} extra={announcement} brief={!isOpen} />
       <Tooltips />

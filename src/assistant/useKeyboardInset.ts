@@ -20,6 +20,10 @@ export function useKeyboardInset() {
       const inset = typing && !zoomed ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
       // Toolbars sliding in and out move it by a few pixels; only a keyboard-sized gap counts.
       root.style.setProperty("--keyboard-inset", inset > 80 ? `${Math.round(inset)}px` : "0px");
+      // iOS also scrolls the page up under the keyboard, so the screen shows less than the layout viewport:
+      // what is actually visible is what the bottom sheet may fill (else its top slides out of view).
+      if (inset > 80) root.style.setProperty("--visible-h", `${Math.round(viewport.height)}px`);
+      else root.style.removeProperty("--visible-h");
     };
     update();
     viewport.addEventListener("resize", update);
@@ -32,6 +36,7 @@ export function useKeyboardInset() {
       viewport.removeEventListener("resize", update);
       viewport.removeEventListener("scroll", update);
       root.style.removeProperty("--keyboard-inset");
+      root.style.removeProperty("--visible-h");
     };
   }, []);
 }

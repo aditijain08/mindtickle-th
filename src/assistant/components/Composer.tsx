@@ -10,6 +10,8 @@ type ComposerProps = {
   isLive: boolean;
   /** There is a current conversation (Enter on the empty, collapsed input brings it back). */
   hasConversation: boolean;
+  /** On touch: the tap that opens the pill also types (raises the keyboard), because there is nothing to pick from. */
+  keyboardOnOpen: boolean;
   /** The collapsed hint for this page, e.g. "Ask Aria AI about this call". */
   hint: string;
   /** Collapsed only: an answer under way, or finished and not yet read. Replaces the hint. */
@@ -36,7 +38,7 @@ const UNSUPPORTED = "Voice input isn't available in this browser. Type your ques
  * on focus); open, it stays where it was and the conversation card grows above it.
  */
 export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Composer(
-  { isOpen, isLive, hasConversation, hint, status, suggestion, quote, onRemoveQuote, restore, onAsk, onStop, onOpen, onAnnounce },
+  { isOpen, isLive, hasConversation, keyboardOnOpen, hint, status, suggestion, quote, onRemoveQuote, restore, onAsk, onStop, onOpen, onAnnounce },
   inputRef,
 ) {
   const [draft, setDraft] = useState("");
@@ -213,7 +215,7 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
         enterKeyHint="send" // the on-screen keyboard's Enter key reads "Send"
         // On touch, the closed pill is a button in effect: tapping it opens (or asks) and must not raise the
         // keyboard, which some phones do even when the tap's default is prevented. Read-only fields get none.
-        readOnly={!isOpen && isTouch()}
+        readOnly={!isOpen && !keyboardOnOpen && isTouch()}
         placeholder={placeholder}
         onChange={(event) => {
           // Typing takes over from dictation, so later words can't overwrite the edit.
@@ -231,13 +233,17 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
         }}
         onPointerDown={(event) => {
           clickOpened.current = !isOpen;
-          blurOpeningFocus.current = !isOpen && event.pointerType !== "mouse" && isTouch();
+          blurOpeningFocus.current = !isOpen && !keyboardOnOpen && event.pointerType !== "mouse" && isTouch();
           onOpen("click");
         }}
         onTouchEnd={(event) => {
           // On touch, the tap that opens the pill only shows the conversation: no keyboard over the answer.
           // A tap on the open input is the one that types.
-          if (clickOpened.current) event.preventDefault();
+          if (!clickOpened.current) return;
+          // The sheet grows under the finger as it opens, so the browser's own tap would land elsewhere:
+          // cancel it, and (with nothing to pick from) focus here, still within the tap so the keyboard comes up.
+          event.preventDefault();
+          if (keyboardOnOpen) event.currentTarget.focus({ preventScroll: true });
         }}
         onClick={(event) => {
           // Clicking into a waiting suggestion makes it editable, all selected: type to replace it, or edit it.
@@ -246,7 +252,8 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
           if (!offered || clickOpened.current) return;
           const input = event.currentTarget;
           setDraft(offered);
-          requestAnimationFrame(() => input.select());
+          // On touch, a selection shows handles over it: the caret goes to the end instead, ready to edit.
+          requestAnimationFrame(() => (isTouch() ? input.setSelectionRange(offered.length, offered.length) : input.select()));
         }}
         onKeyDown={(event) => {
           // Tab (or →) on the empty input types the suggestion in, to edit before asking. Once there is text,

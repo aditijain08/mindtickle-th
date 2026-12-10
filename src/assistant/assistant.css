@@ -449,8 +449,9 @@
     z-index: calc(var(--z-hover-card) + 3);
     /* Lifted above an iOS keyboard (see useKeyboardInset), and never taller than what is left above it. */
     left: 0; right: 0; bottom: var(--keyboard-inset, 0px); width: auto; transform: none;
-    height: min(var(--sheet-h), calc(100dvh - var(--keyboard-inset, 0px) - 1rem)); max-height: none;
+    height: min(var(--sheet-h), calc(var(--visible-h, 100dvh - var(--keyboard-inset, 0px)) - 1rem)); max-height: none;
     border-radius: 1.25rem 1.25rem 0 0;
+    overflow: clip; /* what is inside keeps to the rounded top corners */
     box-shadow: 0 0 0 1px var(--border), 0 -12px 32px -12px oklch(0.17 0 0 / 0.18);
     padding-bottom: env(safe-area-inset-bottom);
     transition: height var(--duration-panel) var(--ease-out);
@@ -713,6 +714,18 @@
 }
 .selection-ask button:hover, .selection-ask button:focus-visible { background: var(--muted); }
 .selection-ask-main { font-weight: 500; }
+/* Touch: "Ask Aria AI" for selected text, just above the pill (the browser's menu is by the selection). */
+.touch-ask {
+  position: fixed; z-index: calc(var(--z-trigger) + 1); left: 50%; transform: translateX(-50%);
+  bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 3rem + 0.75rem);
+  display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 1.125rem;
+  border: 0; border-radius: var(--radius-full);
+  background: var(--accent); color: var(--accent-foreground, white); font-size: 1rem; font-weight: 500;
+  box-shadow: var(--shadow-md); white-space: nowrap;
+  animation: assistant-fade var(--duration-base) var(--ease-out);
+}
+.touch-ask svg { width: 16px; height: 16px; }
+@media (prefers-reduced-motion: reduce) { .touch-ask { animation: none; } }
 .selection-ask-main svg { width: 14px; height: 14px; color: var(--accent); }
 .selection-ask-prompts { list-style: none; margin: 0.25rem 0 0; padding: 0.25rem 0 0; border-top: 1px solid var(--border); }
 .selection-ask-prompts button { color: var(--text-secondary); padding-left: 2rem; }
@@ -865,6 +878,8 @@
  * sized for a pointer), and inputs stay at 16px so iOS doesn't zoom the page when one is focused.
  */
 @media (pointer: coarse) {
+  /* Press and hold shows a control's tooltip: no text selection or system callout on the control instead. */
+  .assistant button, .selection-ask button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   .assistant-composer input,
   .assistant[data-open="false"] .assistant-composer input { font-size: 1rem; }
   .assistant .icon-button { min-width: 2.5rem; min-height: 2.5rem; }

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { isTouch } from "../touch";
 
 type Shown = { text: string; key?: string; target: HTMLElement; truncated?: boolean };
 
@@ -8,6 +9,10 @@ const SCOPE = ".assistant, .selection-ask";
 const HOVER_DELAY = 450;
 /** Moving between buttons soon after one showed: the next shows at once, like a toolbar. */
 const WARM_FOR = 400;
+/** Touch: a press held this long shows the tooltip (they never show by themselves on a phone). */
+const LONG_PRESS = 500;
+/** How long a long-press tooltip stays once the finger lifts (or until the next tap). */
+const LONG_PRESS_LINGER = 2000;
 
 /**
  * One tooltip for every assistant control with `data-tooltip` (and an optional
@@ -17,6 +22,9 @@ const WARM_FOR = 400;
  * Text cut off with an ellipsis (marked `data-truncate`) shows its whole text the
  * same way, only while it is actually cut off: on hover over it, or when the
  * keyboard reaches the control it sits in.
+ *
+ * On touch there is no hover, and focus moves as a side effect of tapping, so neither shows a tooltip there:
+ * pressing and holding a control does, and it stays a moment after the finger lifts.
  *
  * Every control already has an aria-label with the same words, and truncated text
  * is whole in the DOM, so the tooltip is hidden from assistive technology rather
@@ -74,11 +82,53 @@ export function Tooltips() {
       hide();
     };
     const onFocusIn = (event: FocusEvent) => {
+      if (isTouch()) return;
       if (!(event.target instanceof HTMLElement) || !event.target.matches(":focus-visible")) return;
       // Cut-off text inside the control first: its whole text is what the keyboard can't otherwise see.
       const target = cutInside(event.target) ?? targetOf(event.target);
       if (target) show(target);
     };
+    // Touch: press and hold. Moving (a scroll or a drag) or lifting early cancels it.
+    let press: { id: number; x: number; y: number; target: HTMLElement } | null = null;
+    let linger: number | undefined;
+    let longPressed = false;
+    const onTouchDown = (event: PointerEvent) => {
+      if (event.pointerType !== "touch") return;
+      const target = targetOf(event.target);
+      if (!target) return;
+      press = { id: event.pointerId, x: event.clientX, y: event.clientY, target };
+      longPressed = false;
+      window.clearTimeout(linger);
+      timer = window.setTimeout(() => {
+        if (!press) return;
+        longPressed = true;
+        show(press.target);
+      }, LONG_PRESS);
+    };
+    const onTouchMove = (event: PointerEvent) => {
+      if (!press || event.pointerId !== press.id) return;
+      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) {
+        press = null;
+        window.clearTimeout(timer);
+      }
+    };
+    const onTouchUp = (event: PointerEvent) => {
+      if (!press || event.pointerId !== press.id) return;
+      press = null;
+      window.clearTimeout(timer);
+      if (longPressed) linger = window.setTimeout(hide, LONG_PRESS_LINGER);
+    };
+    // A long press is for reading the tooltip: it doesn't also press the button, or open the browser's menu.
+    const onClick = (event: MouseEvent) => {
+      if (!longPressed) return;
+      longPressed = false;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    const onContextMenu = (event: Event) => {
+      if (targetOf(event.target) && isTouch()) event.preventDefault();
+    };
+
     // Escape closes only the tooltip when one is showing (WCAG 1.4.13), not the assistant behind it.
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || !shownRef.current) return;
@@ -91,10 +141,23 @@ export function Tooltips() {
     document.addEventListener("focusin", onFocusIn);
     document.addEventListener("focusout", hide);
     document.addEventListener("pointerdown", hide, true);
+    document.addEventListener("pointerdown", onTouchDown);
+    document.addEventListener("pointermove", onTouchMove);
+    document.addEventListener("pointerup", onTouchUp);
+    document.addEventListener("pointercancel", onTouchUp);
+    document.addEventListener("click", onClick, true);
+    document.addEventListener("contextmenu", onContextMenu);
     document.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("scroll", hide, true);
     return () => {
       window.clearTimeout(timer);
+      window.clearTimeout(linger);
+      document.removeEventListener("pointerdown", onTouchDown);
+      document.removeEventListener("pointermove", onTouchMove);
+      document.removeEventListener("pointerup", onTouchUp);
+      document.removeEventListener("pointercancel", onTouchUp);
+      document.removeEventListener("click", onClick, true);
+      document.removeEventListener("contextmenu", onContextMenu);
       document.removeEventListener("pointerover", onPointerOver);
       document.removeEventListener("pointerout", onPointerOut);
       document.removeEventListener("focusin", onFocusIn);
