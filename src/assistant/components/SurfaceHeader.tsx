@@ -63,7 +63,7 @@ export function SurfaceHeader({
         {isPanel ? <Icons.panelBottom data-icon="inline-only" /> : <Icons.panelRight data-icon="inline-only" />}
       </button>
       {isPanel ? null : (
-        <button className="icon-button" type="button" aria-label={`Minimize ${ASSISTANT_NAME}`} data-tooltip="Minimize" data-tooltip-key="Esc" onClick={onClose}>
+        <button className="icon-button minimize-button" type="button" aria-label={`Minimize ${ASSISTANT_NAME}`} data-tooltip="Minimize" data-tooltip-key="Esc" onClick={onClose}>
           <Icons.minimize data-icon="inline-only" />
         </button>
       )}

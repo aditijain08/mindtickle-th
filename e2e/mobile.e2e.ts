@@ -57,7 +57,9 @@ test.describe("Phone", () => {
         .filter((element) => {
           const box = element.getBoundingClientRect();
           // The sheet handle spans the full width, so its 28px height is still an easy target.
-          return box.width > 0 && !element.classList.contains("sheet-handle") && (box.width < 40 || box.height < 32);
+          // The minimize button is kept only for screen readers and the keyboard on a phone (1px, out of sight).
+          if (element.classList.contains("sheet-handle") || element.classList.contains("minimize-button")) return false;
+          return box.width > 0 && (box.width < 40 || box.height < 32);
         })
         .map((element) => element.getAttribute("aria-label") ?? element.className),
     );
