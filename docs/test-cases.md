@@ -95,3 +95,4 @@ Run the automated cases:
 | M16 | On a real iPhone, tap into the input to type | The sheet fits the part of the screen above the keyboard: its header and content stay in view (iOS scrolls the page under the keyboard). | Manual |
 | M17 | On a phone, before asking anything, drag the half sheet up, then down | It goes to full height and back, like a sheet with a conversation. | E2E |
 | M18 | On a phone, type a question and press the keyboard's Enter key | It starts a new line (the box grows to three lines, then scrolls); the send button asks. | Manual |
+| M19 | On a phone, scroll a long answer to its end | "More below" shows while there is more of the answer to read, and goes once its end is in view (not only at the very bottom of the scroll). | E2E |

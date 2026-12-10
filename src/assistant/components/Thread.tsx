@@ -38,9 +38,17 @@ export function Thread({ turns, isOpen, onAsk, onOpenSource, onFeedback, inputSu
   const conversationKey = turns[0]?.id;
   const [moreBelow, setMoreBelow] = useState(false);
 
+  // Measured against where the content ends, not the scroll height: the latest turn keeps a screen of room
+  // below a short answer while it is written, and being at the end of the words is "the bottom".
   const measureMoreBelow = () => {
     const element = scrollRef.current;
-    if (element) setMoreBelow(element.scrollHeight - element.scrollTop - element.clientHeight > 24);
+    if (!element) return;
+    const turn = element.querySelector<HTMLElement>('.turn[data-latest="true"]');
+    // The answer's own last piece (its wrapper can stretch to fill the reserved room).
+    const answer = turn?.lastElementChild;
+    const end = (answer?.lastElementChild ?? answer)?.getBoundingClientRect().bottom;
+    const visibleBottom = element.getBoundingClientRect().bottom - parseFloat(getComputedStyle(element).paddingBottom);
+    setMoreBelow(end !== undefined ? end - visibleBottom > 24 : element.scrollHeight - element.scrollTop - element.clientHeight > 24);
   };
 
   // Keep --thread-h in step with the inner (unpadded) height of the thread.

@@ -66,7 +66,7 @@ export function Tooltips() {
     };
 
     const onPointerOver = (event: PointerEvent) => {
-      if (event.pointerType === "touch") return;
+      if (event.pointerType === "touch" || isTouch()) return; // no hover on a touch screen (long press instead)
       const target = targetOf(event.target);
       if (!target || target === shownRef.current?.target) return;
       window.clearTimeout(timer);

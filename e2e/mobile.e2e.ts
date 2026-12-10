@@ -267,4 +267,14 @@ test.describe("Phone", () => {
     await drag(page.viewportSize()!.height * 0.3);
     await expect(sheet).toHaveAttribute("data-sheet", "half");
   });
+
+  test("M19 \"More below\" goes once the end of the answer is in view", async ({ page }) => {
+    await fresh(page);
+    await page.locator(INPUT).tap();
+    await page.locator(".suggestion").first().tap();
+    await waitForAnswer(page);
+    await expect(page.locator(".thread-more")).toBeVisible();
+    await page.locator(".assistant-thread").evaluate((thread) => thread.scrollTo(0, thread.scrollHeight));
+    await expect(page.locator(".thread-more")).toHaveCount(0);
+  });
 });
