@@ -208,6 +208,7 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
         ref={inputRef}
         value={draft}
         autoComplete="off"
+        enterKeyHint="send" // the on-screen keyboard's Enter key reads "Send"
         placeholder={placeholder}
         onChange={(event) => {
           // Typing takes over from dictation, so later words can't overwrite the edit.
