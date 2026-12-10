@@ -16,11 +16,6 @@ type SelectionAskProps = {
   onAsk: (prompt: string, quote: Quote) => void;
   /** Put the selection above the input, to write a question about it. */
   onAttach: (quote: Quote) => void;
-  /**
-   * Touch only: what is selected right now (null when nothing is). There is no menu by the selection on touch:
-   * the browser's own (Copy, Share, Search) is there, so the offer moves to the pill at the bottom instead.
-   */
-  onTouchSelection: (quote: Quote | null) => void;
 };
 
 const MAX_QUOTE = 280;
@@ -34,7 +29,7 @@ const SELECTION_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown
  * moves focus into the menu, ↑/↓ or Tab move through it, Enter chooses, and
  * Escape closes it and returns focus to where it was.
  */
-export function SelectionAsk({ route, onAsk, onAttach, onTouchSelection }: SelectionAskProps) {
+export function SelectionAsk({ route, onAsk, onAttach }: SelectionAskProps) {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const pointerDown = useRef(false);
@@ -46,9 +41,6 @@ export function SelectionAsk({ route, onAsk, onAttach, onTouchSelection }: Selec
   const returnFocus = useRef<HTMLElement | null>(null);
   const onAttachRef = useRef(onAttach);
   onAttachRef.current = onAttach;
-  const onTouchSelectionRef = useRef(onTouchSelection);
-  onTouchSelectionRef.current = onTouchSelection;
-
   // Touch: follow the selection itself, not the finger. A long-press, then dragging its handles, may never
   // send a clean pointerup (iOS cancels it), so the selection is read each time it settles.
   useEffect(() => {
@@ -56,13 +48,16 @@ export function SelectionAsk({ route, onAsk, onAttach, onTouchSelection }: Selec
     let timer = 0;
     const onSelectionChange = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => onTouchSelectionRef.current(readSelection(routeRef.current)?.quote ?? null), 250);
+      timer = window.setTimeout(() => {
+        const result = readSelection(routeRef.current);
+        setQuote(result?.quote ?? null);
+        setRect(result?.rect ?? null);
+      }, 250);
     };
     document.addEventListener("selectionchange", onSelectionChange);
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("selectionchange", onSelectionChange);
-      onTouchSelectionRef.current(null);
     };
   }, []);
 
@@ -80,7 +75,7 @@ export function SelectionAsk({ route, onAsk, onAttach, onTouchSelection }: Selec
       setRect(result?.rect ?? null);
     };
     const onPointerDown = (event: PointerEvent) => {
-      if (isTouch()) return; // touch has no menu here (see above)
+      if (isTouch()) return; // touch follows the selection itself (see above)
       if (event.target instanceof Element && event.target.closest(".selection-ask")) return;
       pointerDown.current = true;
       clear();
@@ -138,10 +133,7 @@ export function SelectionAsk({ route, onAsk, onAttach, onTouchSelection }: Selec
   }, []);
 
   // A new page: whatever was selected is gone.
-  useEffect(() => {
-    clear();
-    if (isTouch()) onTouchSelectionRef.current(null);
-  }, [route]);
+  useEffect(clear, [route]);
 
   function done() {
     window.getSelection()?.removeAllRanges();
@@ -175,9 +167,15 @@ export function SelectionAsk({ route, onAsk, onAttach, onTouchSelection }: Selec
     const menu = menuRef.current;
     if (!quote || !rect || !menu) return setPosition(null);
     const { width, height } = menu.getBoundingClientRect();
-    const gap = 8;
-    // Below the selection reads naturally (and stays clear of the browser's own menu on touch); above when there's no room.
-    const below = rect.bottom + gap + height <= window.innerHeight - 8;
+    // Touch: on the side of the selection the system's own menu (Copy, Look Up…) doesn't use, clear of the
+    // selection handles. iOS puts its menu below the selection, Android's Chrome above it.
+    const touch = isTouch();
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const gap = touch ? 20 : 8;
+    const fitsBelow = rect.bottom + gap + height <= window.innerHeight - 8;
+    const fitsAbove = rect.top - gap - height >= 8;
+    // Below the selection reads naturally on desktop; above when there's no room.
+    const below = touch && ios ? !fitsAbove && fitsBelow : fitsBelow;
     const top = below ? rect.bottom + gap : Math.max(8, rect.top - gap - height);
     const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8);
     setPosition({ top, left });

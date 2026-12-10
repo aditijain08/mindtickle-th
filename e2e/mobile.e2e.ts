@@ -164,34 +164,23 @@ test.describe("Phone", () => {
     await expect(page.locator('.transcript-row[data-active="true"]')).toBeVisible();
   });
 
-  test("M11 selected text is offered by the pill, not a menu by the selection; tapping it asks straight away, no keyboard", async ({ page }) => {
+  test("M11 selected text gets Aria's menu by the selection, with questions; one asks straight away, no keyboard", async ({ page }) => {
     await fresh(page, "#/calls/c2");
-    const input = page.locator(INPUT);
-    // Select a transcript line, as a long-press would.
     await page.evaluate(() => {
       const text = document.querySelector(".transcript-row p") ?? document.querySelector(".transcript-row")!;
       const range = document.createRange();
       range.selectNodeContents(text);
-      const selection = window.getSelection()!;
-      selection.removeAllRanges();
-      selection.addRange(range);
+      getSelection()!.removeAllRanges();
+      getSelection()!.addRange(range);
     });
-    // The pill names the question it will ask.
-    await expect(input).toHaveAttribute("placeholder", /^Explain this moment: “/);
-    await expect(page.locator(".selection-ask")).toHaveCount(0); // the browser's own menu has that spot
-    await expect(page.locator(".touch-ask")).toBeVisible(); // "Ask Aria AI", just above the pill
-    await input.tap();
+    const menu = page.locator(".selection-ask");
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("button", { name: "Explain this moment" })).toBeVisible();
+    await menu.getByRole("button", { name: "Explain this moment" }).tap();
     await expect(page.locator(".assistant")).toHaveAttribute("data-sheet", "full");
     await expect(page.locator(".turn-prompt").first()).toContainText("Explain this moment");
-    await expect(input).not.toBeFocused();
-    await waitForAnswer(page);
-    // Put away: nothing is selected any more, so the pill no longer offers it.
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
-    await expect(page.locator(".assistant")).toHaveAttribute("data-form", "collapsed");
-    await expect(input).not.toHaveAttribute("placeholder", /“/);
+    await expect(page.locator(INPUT)).not.toBeFocused();
   });
-
   test("M12 opening with nothing to pick from (no suggestions) puts Jordan in the input, keyboard up", async ({ page }) => {
     await fresh(page);
     const input = page.locator(INPUT);
@@ -228,7 +217,7 @@ test.describe("Phone", () => {
     await expect(page.locator(".assistant-tooltip")).toHaveCount(0, { timeout: 4000 });
   });
 
-  test("M14 \"Ask Aria AI\" for selected text opens with the quote and its questions, no keyboard", async ({ page }) => {
+  test("M14 \"Ask Aria AI\" in the selection menu attaches the quote and puts Jordan in the input to type", async ({ page }) => {
     await fresh(page, "#/calls/c2");
     await page.evaluate(() => {
       const text = document.querySelector(".transcript-row p") ?? document.querySelector(".transcript-row")!;
@@ -237,14 +226,11 @@ test.describe("Phone", () => {
       getSelection()!.removeAllRanges();
       getSelection()!.addRange(range);
     });
-    await page.locator(".touch-ask").tap();
+    await page.locator(".selection-ask-main").tap();
     await expect(page.locator(".assistant")).toHaveAttribute("data-form", "sheet");
     await expect(page.locator(".context-chip[data-kind='quote']")).toBeVisible();
-    await expect(page.locator(".suggestion").first()).toBeVisible();
-    await expect(page.locator(INPUT)).not.toBeFocused();
-    await expect(page.locator(".touch-ask")).toHaveCount(0);
+    await expect(page.locator(INPUT)).toBeFocused();
   });
-
   test("M15 after a citation drops the sheet to half, the conversation keeps that citation in view", async ({ page }) => {
     await fresh(page);
     await page.locator(INPUT).tap();

@@ -522,20 +522,20 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     announce(`New conversation. “${conversation.title}” is in your conversation history.`);
   }
 
-  // Selected text, attached above the input. It opens the assistant without the keyboard on a phone:
-  // the next step is usually one of the suggested questions about it, not typing.
+  // "Ask Aria AI" on selected text: the quote goes above the input and Jordan is put in it to write a
+  // question (the selection menu's other choices are the ready questions). On a phone the keyboard comes up:
+  // this runs within the tap, and the closed pill's read-only (see Composer) is lifted first.
   function attachSelection(selected: Extract<AskContext, { kind: "quote" }>) {
     startFreshForSelection();
     setQuote(selected);
-    setTouchSelection(null);
     if (!isOpen) actions.setForm("inline");
-    focusInput(inputRef.current);
+    const input = inputRef.current;
+    if (input) {
+      input.readOnly = false;
+      input.focus({ preventScroll: true });
+    }
     announce(`Quoted “${selected.text}”. Ask ${ASSISTANT_NAME} about it.`);
   }
-
-  // Touch: text selected on the page, offered by the pill (the browser's own menu is by the selection).
-  const [touchSelection, setTouchSelection] = useState<Extract<AskContext, { kind: "quote" }> | null>(null);
-  const touchPrompt = touchSelection ? quotePrompts(touchSelection)[0] : undefined;
 
   function startNewConversation() {
     actions.newConversation();
@@ -646,11 +646,9 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
   // the next step is likely a chip. With nothing to pick from, the input is all there is, so that same tap
   // puts Jordan in it, keyboard up. (Decided before the tap: iOS only raises the keyboard within it.)
   const opensFresh = !conversation || movedPage;
-  const opensWithChoices = touchSelection
-    ? true // the pill asks the selection's question, or opens with its questions
-    : opensFresh
-      ? (quote ? quotePrompts(quote) : startersFor(route).prompts).length > 0
-      : lastTurn?.phase === "done" && lastTurn.suggestions.length > 1; // a single one waits in the input instead
+  const opensWithChoices = opensFresh
+    ? (quote ? quotePrompts(quote) : startersFor(route).prompts).length > 0
+    : lastTurn?.phase === "done" && lastTurn.suggestions.length > 1; // a single one waits in the input instead
 
   return (
     <div
@@ -769,14 +767,8 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
         isLive={isAnswering}
         hasConversation={!!conversation && !movedPage}
         keyboardOnOpen={!opensWithChoices}
-        hint={
-          touchSelection
-            ? touchPrompt
-              ? `${touchPrompt}: “${touchSelection.text}”`
-              : `Ask ${ASSISTANT_NAME} about “${touchSelection.text}”`
-            : pageHint(route)
-        }
-        status={touchSelection ? undefined : pillStatus}
+        hint={pageHint(route)}
+        status={pillStatus}
         suggestion={inputSuggestion}
         quote={isOpen ? quote : null}
         onRemoveQuote={() => {
@@ -798,19 +790,6 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
         onStop={stopAnswer}
         onOpen={(reason) => {
           if (isOpen) return;
-          // The pill was offering the selected text: it asks the question it named, straight away
-          // (text with no ready question opens with the quote attached, to write one).
-          if (touchSelection) {
-            window.getSelection()?.removeAllRanges();
-            setTouchSelection(null);
-            if (touchPrompt) {
-              startFreshForSelection();
-              ask(touchPrompt, touchSelection);
-            } else {
-              attachSelection(touchSelection);
-            }
-            return;
-          }
           // Tabbing through only previews suggestions; reopening a conversation needs a click or the button.
           if (reason === "focus" && conversation) return;
           // The pill promised help with this page. If the conversation belongs to another page, start fresh
@@ -825,26 +804,6 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
         }}
       />
 
-      {touchSelection && !isOpen
-        ? createPortal(
-            // Touch: selected text gets a plain "Ask Aria AI" button just above the pill, clear of the browser's
-            // own menu by the selection. It opens with the quote and questions about it (no keyboard).
-            <button
-              type="button"
-              className="touch-ask"
-              onPointerDown={(event) => event.preventDefault()} // keep the selection while tapping
-              onClick={() => {
-                window.getSelection()?.removeAllRanges();
-                attachSelection(touchSelection);
-              }}
-            >
-              <Icons.sparkles aria-hidden="true" />
-              Ask {ASSISTANT_NAME}
-            </button>,
-            document.body,
-          )
-        : null}
-
       <LiveRegion turn={lastTurn} extra={announcement} brief={!isOpen} />
       <Tooltips />
       <SelectionAsk
@@ -854,12 +813,6 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
           ask(prompt, selected);
         }}
         onAttach={attachSelection}
-        onTouchSelection={(selected) => {
-          if (!selected) return setTouchSelection(null);
-          // Open already: the selection goes straight above the input. Otherwise the pill offers it.
-          if (isOpen) attachSelection(selected);
-          else setTouchSelection(selected);
-        }}
       />
     </div>
   );
