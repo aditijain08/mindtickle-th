@@ -18,7 +18,8 @@ import { currentConversation, isLive } from "./assistant/reducer";
 import type { AskContext, EvidenceSource, Feedback, Form, SheetSize, Turn } from "./assistant/types";
 import { useKeyboardInset } from "./assistant/useKeyboardInset";
 import { NARROW_QUERY, prefersReducedMotion, scrollBehavior, useMediaQuery } from "./assistant/usePrefersReducedMotion";
-import { focusInput } from "./assistant/touch";
+import { afterKeyboardCloses, focusInput, isTouch } from "./assistant/touch";
+import { useSheetDrag } from "./assistant/useSheetDrag";
 import "./assistant/assistant.css";
 import type { Route } from "./shell/router";
 
@@ -60,7 +61,19 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
   const isSheet = isNarrow && isOpen;
   const [chosenSheetSize, setSheetSize] = useState<SheetSize>("full");
   // Before the first question there is only a short list of suggestions: half height is enough.
-  const sheetSize: SheetSize = conversation ? chosenSheetSize : "half";
+  // Typing on a phone (the on-screen keyboard is up): the sheet takes all the height left above the keyboard,
+  // so what is being asked about stays in view. It goes back to its own height when the keyboard goes.
+  const [typingOnTouch, setTypingOnTouch] = useState(false);
+  useEffect(() => {
+    const update = () => setTypingOnTouch(isTouch() && document.activeElement === inputRef.current);
+    document.addEventListener("focusin", update);
+    document.addEventListener("focusout", update);
+    return () => {
+      document.removeEventListener("focusin", update);
+      document.removeEventListener("focusout", update);
+    };
+  }, []);
+  const sheetSize: SheetSize = typingOnTouch ? "full" : conversation ? chosenSheetSize : "half";
   const isModal = isSheet && sheetSize === "full";
   const turns = conversation?.turns ?? [];
   const lastTurn = turns[turns.length - 1];
@@ -230,6 +243,22 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
   }, [isNarrow, isPanel, actions]);
 
   collapseRef.current = () => collapse();
+
+  // Drag the sheet by its handle or header: up to expand, down to step down or put it away.
+  const sheetDrag = useSheetDrag({
+    rootRef,
+    enabled: isSheet,
+    canBeFull: !!conversation,
+    onSettle: (stop) => {
+      // Dragged down: the keyboard goes too (it would otherwise hold the sheet at full height).
+      if (stop !== "full") inputRef.current?.blur();
+      if (stop === "collapsed") collapse();
+      else if (stop !== sheetSize) {
+        setSheetSize(stop);
+        announce(stop === "full" ? `${ASSISTANT_NAME} at full height.` : `${ASSISTANT_NAME} at half height.`);
+      }
+    },
+  });
   function collapse() {
     actions.setForm("collapsed");
     setQuote(null); // a quote is only sent while it can be seen above the input
@@ -284,7 +313,8 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     actions.openSource(turnId, moments, index);
     const moment = moments[index];
     if (isNarrow) {
-      setSheetSize("half");
+      // One thing at a time: the keyboard goes first, then the sheet drops to half so the line shows above it.
+      afterKeyboardCloses(inputRef.current, () => setSheetSize("half"));
       announce(`Showing the call above. ${ASSISTANT_NAME} is at half height.`);
     } else if (form === "inline" && moment) {
       const alreadyThere = route.name === "call" && route.id === moment.callId && route.t === moment.timestamp;
@@ -555,6 +585,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
       aria-modal={isModal || undefined}
       aria-labelledby={isModal ? "assistant-title" : undefined}
       style={isPanelShown ? ({ "--assistant-panel-w": `${panelWidth}px` } as CSSProperties) : undefined}
+      {...sheetDrag.handlers}
       onKeyDown={(event) => {
         trapTab(event);
         onKeyDown(event);
@@ -574,7 +605,10 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
           className="sheet-handle"
           type="button"
           aria-label={sheetSize === "full" ? `Shrink ${ASSISTANT_NAME} to half height` : `Expand ${ASSISTANT_NAME} to full height`}
-          onClick={() => setSheetSize((size) => (size === "full" ? "half" : "full"))}
+          onClick={() => {
+            if (sheetDrag.consumeDrag()) return; // the end of a drag, not a tap
+            setSheetSize((size) => (size === "full" ? "half" : "full"));
+          }}
         >
           <span aria-hidden="true" />
         </button>

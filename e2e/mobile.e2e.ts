@@ -15,7 +15,7 @@ test.describe("Phone", () => {
 
   test("M2 open is a bottom sheet: half for suggestions, full (modal) for an answer; Escape steps down", async ({ page }) => {
     await fresh(page);
-    await page.locator(INPUT).click();
+    await page.locator(INPUT).tap();
     await expect(page.locator(".assistant")).toHaveAttribute("data-form", "sheet");
     await expect(page.locator(".assistant")).toHaveAttribute("data-sheet", "half");
     await ask(page, FIRST_QUESTION);
@@ -112,5 +112,53 @@ test.describe("Phone", () => {
     await page.locator(".sheet-handle").tap();
     await expect(sheet).toHaveAttribute("data-sheet", "full");
     expect(await typing()).toBe(false);
+  });
+
+  test("M9 the sheet drags by its handle: up to expand, down to step down and put away", async ({ page }) => {
+    await fresh(page);
+    const sheet = page.locator(".assistant");
+    await page.locator(INPUT).tap();
+    await page.locator(".suggestion").first().tap();
+    await waitForAnswer(page);
+    const drag = async (dy: number) => {
+      // Let the last settle finish gliding, so the handle is where it will stay.
+      await page.waitForTimeout(500);
+      const box = (await page.locator(".sheet-handle").boundingBox())!;
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + dy, { steps: 12 });
+      await page.mouse.up();
+    };
+    const height = page.viewportSize()!.height;
+    await drag(height * 0.3); // full, dragged down past the middle: half
+    await expect(sheet).toHaveAttribute("data-sheet", "half");
+    await drag(-height * 0.35); // half, dragged up: full
+    await expect(sheet).toHaveAttribute("data-sheet", "full");
+    await drag(height * 0.3);
+    await expect(sheet).toHaveAttribute("data-sheet", "half");
+    await drag(height * 0.4); // half, dragged to the bottom: put away
+    await expect(sheet).toHaveAttribute("data-form", "collapsed");
+  });
+
+  test("M10 typing takes the full height; tapping an example puts the keyboard away, then drops to half", async ({ page }) => {
+    await fresh(page);
+    const sheet = page.locator(".assistant");
+    await page.locator(INPUT).tap();
+    await expect(sheet).toHaveAttribute("data-sheet", "half");
+    await page.locator(INPUT).tap(); // the tap that types
+    await expect(sheet).toHaveAttribute("data-sheet", "full");
+    await page.locator(INPUT).blur();
+    await expect(sheet).toHaveAttribute("data-sheet", "half");
+    await ask(page, FIRST_QUESTION);
+    await waitForAnswer(page);
+    await page.locator(INPUT).tap();
+    await page.locator(INPUT).tap();
+    await expect(page.locator(INPUT)).toBeFocused();
+    await page.locator(".coaching-card .source-chip").first().tap();
+    await expect(page.locator(INPUT)).not.toBeFocused();
+    await expect(sheet).toHaveAttribute("data-sheet", "half");
+    await expect(page.locator('.transcript-row[data-active="true"]')).toBeVisible();
   });
 });
