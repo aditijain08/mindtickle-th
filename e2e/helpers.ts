@@ -14,7 +14,9 @@ export async function fresh(page: Page, path = "#/") {
 export async function ask(page: Page, question: string) {
   await page.locator(INPUT).click();
   await page.locator(INPUT).fill(question);
-  await page.keyboard.press("Enter");
+  // On touch the keyboard's Enter is a new line: the send button asks.
+  if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) await page.locator('.assistant-composer button[type="submit"]').click();
+  else await page.keyboard.press("Enter");
 }
 
 export const latestTurn = (page: Page) => page.locator('.turn[data-latest="true"]');

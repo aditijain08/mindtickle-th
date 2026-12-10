@@ -235,7 +235,8 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
         rows={1}
         value={draft}
         autoComplete="off"
-        enterKeyHint="send" // the on-screen keyboard's Enter key reads "Send"
+        // On a phone the keyboard's Enter key starts a new line (send is the button); with a hardware keyboard it asks.
+        enterKeyHint={isTouch() ? "enter" : "send"}
         // On touch, the closed pill is a button in effect: tapping it opens (or asks) and must not raise the
         // keyboard, which some phones do even when the tap's default is prevented. Read-only fields get none.
         readOnly={!isOpen && !keyboardOnOpen && isTouch()}
@@ -293,7 +294,8 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
             return;
           }
           // Enter asks; Shift+Enter starts a new line (the box grows to three lines, then scrolls).
-          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+          // On touch, Enter is always a new line: the send button asks.
+          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && !isTouch()) {
             event.preventDefault();
             event.currentTarget.form?.requestSubmit();
           }
