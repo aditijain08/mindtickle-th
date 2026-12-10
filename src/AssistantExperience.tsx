@@ -478,6 +478,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
 
   // Touch: text selected on the page, offered by the pill (the browser's own menu is by the selection).
   const [touchSelection, setTouchSelection] = useState<Extract<AskContext, { kind: "quote" }> | null>(null);
+  const touchPrompt = touchSelection ? quotePrompts(touchSelection)[0] : undefined;
 
   function startNewConversation() {
     actions.newConversation();
@@ -699,7 +700,13 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
         isOpen={isOpen}
         isLive={isAnswering}
         hasConversation={!!conversation && !movedPage}
-        hint={touchSelection ? `Ask ${ASSISTANT_NAME} about “${touchSelection.text}”` : pageHint(route)}
+        hint={
+          touchSelection
+            ? touchPrompt
+              ? `${touchPrompt}: “${touchSelection.text}”`
+              : `Ask ${ASSISTANT_NAME} about “${touchSelection.text}”`
+            : pageHint(route)
+        }
         status={touchSelection ? undefined : pillStatus}
         suggestion={inputSuggestion}
         quote={isOpen ? quote : null}
@@ -722,10 +729,17 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
         onStop={stopAnswer}
         onOpen={(reason) => {
           if (isOpen) return;
-          // The pill was offering the selected text: open with it attached.
+          // The pill was offering the selected text: it asks the question it named, straight away
+          // (text with no ready question opens with the quote attached, to write one).
           if (touchSelection) {
             window.getSelection()?.removeAllRanges();
-            attachSelection(touchSelection);
+            setTouchSelection(null);
+            if (touchPrompt) {
+              startFreshForSelection();
+              ask(touchPrompt, touchSelection);
+            } else {
+              attachSelection(touchSelection);
+            }
             return;
           }
           // Tabbing through only previews suggestions; reopening a conversation needs a click or the button.

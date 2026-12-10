@@ -164,7 +164,7 @@ test.describe("Phone", () => {
     await expect(page.locator('.transcript-row[data-active="true"]')).toBeVisible();
   });
 
-  test("M11 selected text is offered by the pill, not a menu by the selection; tapping it opens with the quote, no keyboard", async ({ page }) => {
+  test("M11 selected text is offered by the pill, not a menu by the selection; tapping it asks straight away, no keyboard", async ({ page }) => {
     await fresh(page, "#/calls/c2");
     const input = page.locator(INPUT);
     // Select a transcript line, as a long-press would.
@@ -176,15 +176,18 @@ test.describe("Phone", () => {
       selection.removeAllRanges();
       selection.addRange(range);
     });
-    await expect(input).toHaveAttribute("placeholder", /^Ask .+ about “/);
+    // The pill names the question it will ask.
+    await expect(input).toHaveAttribute("placeholder", /^Explain this moment: “/);
     await expect(page.locator(".selection-ask")).toHaveCount(0); // the browser's own menu has that spot
     await input.tap();
-    await expect(page.locator(".assistant")).toHaveAttribute("data-form", "sheet");
-    await expect(page.locator(".context-chip[data-kind='quote']")).toBeVisible();
+    await expect(page.locator(".assistant")).toHaveAttribute("data-sheet", "full");
+    await expect(page.locator(".turn-prompt").first()).toContainText("Explain this moment");
     await expect(input).not.toBeFocused();
-    // Put away: nothing is selected any more, so the pill goes back to its usual hint.
+    await waitForAnswer(page);
+    // Put away: nothing is selected any more, so the pill no longer offers it.
+    await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await expect(page.locator(".assistant")).toHaveAttribute("data-form", "collapsed");
-    await expect(input).not.toHaveAttribute("placeholder", /about “/);
+    await expect(input).not.toHaveAttribute("placeholder", /“/);
   });
 });
