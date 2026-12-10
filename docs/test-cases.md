@@ -77,7 +77,7 @@ Run the automated cases:
 
 | Id | Case | Expected | How |
 | --- | --- | --- | --- |
-| M1 | Look at the pill | It runs edge to edge (12px margins). The input text is 16px, so iOS doesn't zoom. | E2E |
+| M1 | Look at the pill | It runs edge to edge (12px margins). The input text is 15px, the same as the conversation; on iOS the page doesn't zoom into it (maximum-scale is set on iOS only, where pinch zoom still works). | E2E |
 | M2 | Open, ask, then press Escape twice | Half sheet for suggestions, full sheet for an answer. The full sheet makes the page `inert`. Escape goes full → half → pill. | E2E |
 | M3 | Open a source | The sheet drops to half height, and the cited line is visible above it. | E2E |
 | M4 | Check tap targets and sideways scrolling | Every control is at least 40px wide (the full-width sheet handle is excepted). The page never scrolls sideways. | E2E |

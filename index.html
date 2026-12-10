@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#ffffff" />
+    <script>
+      // iOS zooms the page into any text field under 16px; the assistant's input is 15px, to match the
+      // conversation. maximum-scale stops that zoom on iOS, which still lets people pinch to zoom. Not set
+      // elsewhere: on Android it would block pinch zoom, and Android doesn't zoom into fields anyway.
+      if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+        const meta = document.querySelector('meta[name="viewport"]');
+        meta.setAttribute("content", meta.getAttribute("content") + ", maximum-scale=1");
+      }
+    </script>
     <link rel="icon" href="/aria-logo.png" />
     <title>Aria workspace · Mindtickle AI Assistant take-home</title>
   </head>

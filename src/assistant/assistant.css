@@ -137,7 +137,8 @@
 .chunk { animation: assistant-chunk-in var(--duration-base) var(--ease-out) both; }
 
 /* ---------- Zero state ---------- */
-.zero-state { padding: 1.25rem; display: grid; gap: 0.875rem; }
+/* Scrolls when the suggestions don't fit (a half sheet on a small phone), with room after the last one. */
+.zero-state { padding: 1.25rem 1.25rem 1.75rem; display: grid; align-content: start; gap: 0.875rem; min-height: 0; overflow-y: auto; }
 .zero-state .suggestions { margin: 0; }
 .zero-state-lead { margin: 0; color: var(--text-secondary); }
 
@@ -145,7 +146,7 @@
 .assistant-composer {
   --composer-h: 3.25rem;
   flex: none; display: flex; align-items: flex-end; gap: 0.5rem;
-  min-height: var(--composer-h); padding: 0 0.375rem 0 0.75rem;
+  min-height: var(--composer-h); padding: 0 0.375rem 0 1rem;
   background: var(--background); border-radius: var(--assistant-pill-radius);
   box-shadow: 0 0 0 1px color-mix(in oklch, var(--accent) 14%, transparent), var(--shadow-md);
   transition: margin var(--duration-panel) var(--ease-out);
@@ -154,7 +155,7 @@
 /* One line at the composer's height; grows with its text (or placeholder) to three lines, then scrolls. */
 .assistant-composer textarea {
   flex: 1; min-width: 0; align-self: stretch;
-  margin: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 1rem;
+  margin: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 0.9375rem; /* = the answers */
   line-height: 1.5rem; padding-block: calc((var(--composer-h) - 1.5rem) / 2); padding-inline: 0;
   resize: none; field-sizing: content; overflow-y: auto;
   min-height: var(--composer-h); max-height: calc(3 * 1.5rem + var(--composer-h) - 1.5rem);
@@ -177,7 +178,7 @@
 .assistant[data-open="false"]:focus-within,
 .assistant[data-open="false"]:has(.assistant-composer[data-has-draft]),
 .assistant[data-open="false"]:has(.assistant-composer[data-listening]) { width: min(var(--assistant-w), calc(100vw - var(--sidebar-w) - 3rem)); }
-.assistant[data-open="false"] .assistant-composer { --composer-h: 2.75rem; padding-left: 0.875rem; }
+.assistant[data-open="false"] .assistant-composer { --composer-h: 2.75rem; padding-left: 1rem; }
 .assistant[data-open="false"] .assistant-composer textarea { font-size: 0.9375rem; }
 .assistant[data-open="false"] .assistant-composer:not(:focus-within):not([data-has-draft]):not([data-listening]) > .icon-button { display: none; }
 .icon-button.primary:disabled { background: var(--muted); color: var(--text-secondary); cursor: default; }
@@ -875,12 +876,6 @@
 /* The full sheet takes focus itself when it opens (not the input, so no keyboard): no ring around the whole sheet. */
 .assistant[tabindex="-1"]:focus { outline: none; }
 
-/* Phone-sized or touch: the conversation reads at the input's size (16px, the least that keeps iOS from
- * zooming into the input), so what is typed and what is read are the same size. */
-@media (max-width: 760px), (pointer: coarse) {
-  .answer-text, .turn-prompt { font-size: 1rem; }
-}
-
 /* ---------- Touch ----------
  * Fingers, not a cursor: every control in the assistant is at least 40px to tap (the desktop sizes are
  * sized for a pointer), and inputs stay at 16px so iOS doesn't zoom the page when one is focused.
@@ -888,8 +883,10 @@
 @media (pointer: coarse) {
   /* Press and hold shows a control's tooltip: no text selection or system callout on the control instead. */
   .assistant button, .selection-ask button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  /* The input reads at the conversation's size (15px), so typing and reading look the same. iOS would zoom
+   * into an input under 16px; index.html turns that zoom off on iOS (pinch zoom still works). */
   .assistant-composer textarea,
-  .assistant[data-open="false"] .assistant-composer textarea { font-size: 1rem; }
+  .assistant[data-open="false"] .assistant-composer textarea { font-size: 0.9375rem; }
   .assistant-composer > .icon-button { margin-bottom: calc((var(--composer-h) - 2.5rem) / 2); }
   .assistant .icon-button { min-width: 2.5rem; min-height: 2.5rem; }
   .icon-button.feedback-button { width: 2.5rem; height: 2.5rem; }

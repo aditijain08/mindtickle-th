@@ -4,13 +4,13 @@ import { ask, FIRST_QUESTION, fresh, INPUT, latestTurn, waitForAnswer } from "./
 // Phone (Pixel 7, touch). Test case ids match docs/test-cases.md.
 
 test.describe("Phone", () => {
-  test("M1 the pill runs edge to edge, with 16px text so the page doesn't zoom", async ({ page }) => {
+  test("M1 the pill runs edge to edge; its text matches the conversation's 15px", async ({ page }) => {
     await fresh(page);
     const box = (await page.locator(".assistant").boundingBox())!;
     const width = page.viewportSize()!.width;
     expect(box.x).toBeCloseTo(12, 0);
     expect(box.x + box.width).toBeCloseTo(width - 12, 0);
-    await expect(page.locator(INPUT)).toHaveCSS("font-size", "16px");
+    await expect(page.locator(INPUT)).toHaveCSS("font-size", "15px");
   });
 
   test("M2 open is a bottom sheet: half for suggestions, full (modal) for an answer; Escape steps down", async ({ page }) => {

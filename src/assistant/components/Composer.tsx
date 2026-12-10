@@ -135,7 +135,12 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
     const element = textareaRef.current;
     if (!element || CSS.supports?.("field-sizing", "content")) return;
     element.style.height = "auto";
-    element.style.height = `${element.scrollHeight}px`; // max-height (CSS) caps it at three lines
+    // Empty, it fits its placeholder (a suggestion can wrap): measured with the placeholder as its text.
+    const empty = !element.value && !!element.placeholder;
+    if (empty) element.value = element.placeholder;
+    const height = element.scrollHeight;
+    if (empty) element.value = "";
+    element.style.height = `${height}px`; // max-height (CSS) caps it at three lines
   });
 
   const placeholder = dictation.isListening ? "Listening…" : isOpen ? suggestion ?? `Ask ${ASSISTANT_NAME} anything` : status?.text ?? hint;
@@ -207,13 +212,12 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
       onSubmit={submit}
       onKeyDown={onEscape}
     >
-      <span className="composer-mark-wrap" data-dot={!isOpen && (status?.kind === "ready" || status?.kind === "failed") ? status.kind : undefined}>
-        {!isOpen && status?.kind === "answering" ? (
-          <span className="composer-pulse" aria-hidden="true" />
-        ) : (
-          <Icons.sparkles className="composer-mark" aria-hidden="true" />
-        )}
-      </span>
+      {/* No mark in the input: only the closed pill's status (answering pulse, or a dot for a new answer). */}
+      {!isOpen && status ? (
+        <span className="composer-mark-wrap" data-dot={status.kind === "ready" || status.kind === "failed" ? status.kind : undefined}>
+          {status.kind === "answering" ? <span className="composer-pulse" aria-hidden="true" /> : null}
+        </span>
+      ) : null}
       <label className="sr-only" htmlFor="assistant-prompt">
         Ask {ASSISTANT_NAME}
       </label>
