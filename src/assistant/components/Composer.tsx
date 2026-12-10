@@ -129,11 +129,12 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
   }, [voiceNote]);
 
   // The box fits its text (or its placeholder), up to three lines, then scrolls inside: nothing is cut off.
-  // CSS does it where field-sizing is supported; elsewhere it is measured here (from the typed text).
+  // Measured here on every browser (CSS field-sizing ignores the placeholder on some, e.g. iOS), after each
+  // render and again whenever its width changes (the pill widens as it opens, after this render).
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  useLayoutEffect(() => {
+  const fit = () => {
     const element = textareaRef.current;
-    if (!element || CSS.supports?.("field-sizing", "content")) return;
+    if (!element) return;
     element.style.height = "auto";
     // Empty, it fits its placeholder (a suggestion can wrap): measured with the placeholder as its text.
     const empty = !element.value && !!element.placeholder;
@@ -141,7 +142,29 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
     const height = element.scrollHeight;
     if (empty) element.value = "";
     element.style.height = `${height}px`; // max-height (CSS) caps it at three lines
-  });
+  };
+  useLayoutEffect(fit);
+  useEffect(() => {
+    const element = textareaRef.current;
+    if (!element) return;
+    let width = element.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth === width) return; // only a new width can change the wrapping
+      width = element.clientWidth;
+      fit();
+    });
+    observer.observe(element);
+    void document.fonts?.ready.then(fit); // the web font can wrap differently from the fallback
+    // On a phone it is one line (cut off with …) until it is typed in: refit as focus comes and goes.
+    const refit = () => requestAnimationFrame(fit);
+    element.addEventListener("focus", refit);
+    element.addEventListener("blur", refit);
+    return () => {
+      observer.disconnect();
+      element.removeEventListener("focus", refit);
+      element.removeEventListener("blur", refit);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- fit reads the element, not props
 
   const placeholder = dictation.isListening ? "Listening…" : isOpen ? suggestion ?? `Ask ${ASSISTANT_NAME} anything` : status?.text ?? hint;
 

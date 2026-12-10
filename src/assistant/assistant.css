@@ -157,7 +157,7 @@
   flex: 1; min-width: 0; align-self: stretch;
   margin: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 0.9375rem; /* = the answers */
   line-height: 1.5rem; padding-block: calc((var(--composer-h) - 1.5rem) / 2); padding-inline: 0;
-  resize: none; field-sizing: content; overflow-y: auto;
+  resize: none; overflow-y: auto; /* height set to fit (Composer) */
   min-height: var(--composer-h); max-height: calc(3 * 1.5rem + var(--composer-h) - 1.5rem);
 }
 /* The hint (or waiting suggestion) is faded, so it doesn't read as typed text. */
@@ -471,6 +471,9 @@
   :root[data-typing] .assistant[data-form="sheet"] {
     top: calc(var(--visible-top) + 0.75rem); bottom: auto; height: calc(var(--visible-h) - 0.75rem);
   }
+  /* Before a conversation the half sheet is as tall as what it holds (the suggestions and input), so no
+   * suggestion is cut off; never taller than full height. */
+  .assistant[data-form="sheet"][data-sheet="half"]:not([data-thread]) { height: auto; max-height: 92dvh; }
   .assistant[data-sheet="full"] { --sheet-h: 92dvh; }
   .assistant[data-sheet="half"] { --sheet-h: 48dvh; }
   .assistant[data-form="sheet"] .assistant-surface { flex: 1 1 auto; min-height: 0; grid-template-rows: 1fr; transition: none; }
@@ -882,6 +885,9 @@
   .assistant-composer textarea,
   .assistant[data-open="false"] .assistant-composer textarea { font-size: 0.9375rem; }
   .assistant-composer > .icon-button { margin-bottom: calc((var(--composer-h) - 2.5rem) / 2); }
+  /* Not being typed in: one line, cut off with …; it grows to show it all (up to three lines) when focused. */
+  .assistant-composer textarea:not(:focus),
+  .assistant-composer textarea:not(:focus)::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .assistant .icon-button { min-width: 2.5rem; min-height: 2.5rem; }
   .icon-button.feedback-button { width: 2.5rem; height: 2.5rem; }
   .thinking-toggle, .sources-toggle { min-height: 2.5rem; }
