@@ -6,6 +6,7 @@ import { Icons } from "../../icons";
 import type { Route } from "../../shell/router";
 import { ASSISTANT_NAME } from "../brand";
 import type { AskContext } from "../types";
+import { isTouch } from "../touch";
 
 type Quote = Extract<AskContext, { kind: "quote" }>;
 
@@ -15,6 +16,11 @@ type SelectionAskProps = {
   onAsk: (prompt: string, quote: Quote) => void;
   /** Put the selection above the input, to write a question about it. */
   onAttach: (quote: Quote) => void;
+  /**
+   * Touch only: what is selected right now (null when nothing is). There is no menu by the selection on touch:
+   * the browser's own (Copy, Share, Search) is there, so the offer moves to the pill at the bottom instead.
+   */
+  onTouchSelection: (quote: Quote | null) => void;
 };
 
 const MAX_QUOTE = 280;
@@ -28,7 +34,7 @@ const SELECTION_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown
  * moves focus into the menu, ↑/↓ or Tab move through it, Enter chooses, and
  * Escape closes it and returns focus to where it was.
  */
-export function SelectionAsk({ route, onAsk, onAttach }: SelectionAskProps) {
+export function SelectionAsk({ route, onAsk, onAttach, onTouchSelection }: SelectionAskProps) {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const pointerDown = useRef(false);
@@ -40,6 +46,25 @@ export function SelectionAsk({ route, onAsk, onAttach }: SelectionAskProps) {
   const returnFocus = useRef<HTMLElement | null>(null);
   const onAttachRef = useRef(onAttach);
   onAttachRef.current = onAttach;
+  const onTouchSelectionRef = useRef(onTouchSelection);
+  onTouchSelectionRef.current = onTouchSelection;
+
+  // Touch: follow the selection itself, not the finger. A long-press, then dragging its handles, may never
+  // send a clean pointerup (iOS cancels it), so the selection is read each time it settles.
+  useEffect(() => {
+    if (!isTouch()) return;
+    let timer = 0;
+    const onSelectionChange = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => onTouchSelectionRef.current(readSelection(routeRef.current)?.quote ?? null), 250);
+    };
+    document.addEventListener("selectionchange", onSelectionChange);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("selectionchange", onSelectionChange);
+      onTouchSelectionRef.current(null);
+    };
+  }, []);
 
   // Closing the menu, however it happens, also drops the keyboard hint and the saved focus.
   const clear = () => {
@@ -55,12 +80,13 @@ export function SelectionAsk({ route, onAsk, onAttach }: SelectionAskProps) {
       setRect(result?.rect ?? null);
     };
     const onPointerDown = (event: PointerEvent) => {
+      if (isTouch()) return; // touch has no menu here (see above)
       if (event.target instanceof Element && event.target.closest(".selection-ask")) return;
       pointerDown.current = true;
       clear();
     };
     const onPointerUp = () => {
-      if (!pointerDown.current) return;
+      if (!pointerDown.current || isTouch()) return;
       pointerDown.current = false;
       // After the browser settles the selection (a click inside a selection clears it on pointerup).
       requestAnimationFrame(read);
@@ -112,7 +138,10 @@ export function SelectionAsk({ route, onAsk, onAttach }: SelectionAskProps) {
   }, []);
 
   // A new page: whatever was selected is gone.
-  useEffect(clear, [route]);
+  useEffect(() => {
+    clear();
+    if (isTouch()) onTouchSelectionRef.current(null);
+  }, [route]);
 
   function done() {
     window.getSelection()?.removeAllRanges();

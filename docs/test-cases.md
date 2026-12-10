@@ -82,8 +82,9 @@ Run the automated cases:
 | M3 | Open a source | The sheet drops to half height, and the cited line is visible above it. | E2E |
 | M4 | Check tap targets and sideways scrolling | Every control is at least 40px wide (the full-width sheet handle is excepted). The page never scrolls sideways. | E2E |
 | M5 | Use a real iPhone with the on-screen keyboard | The pill and sheet stay above the keyboard. | Manual |
-| M6 | Select text by long-press on a touch screen | Aria AI's menu doesn't fight the system's own selection menu. | Manual |
+| M6 | Select text by long-press on a real phone, then drag the selection handles | Aria AI shows no menu by the selection (the browser's Copy/Search menu is there). The pill follows the selection as it changes. | Manual |
 | M7 | Tap the pill, a suggestion, then the pill again; then tap the open input | Only the last tap focuses the input (and raises the keyboard). After asking, a typed question's keyboard goes away so the answer can be read. | E2E |
 | M8 | With the sheet open (half or full), tap the page outside it; then expand a half sheet to full | A tap outside puts the sheet away (the conversation stays in the pill). Expanding moves focus to the sheet, not the input, so no keyboard. | E2E |
 | M9 | Drag the sheet by its handle (or header) up and down | It follows the finger and settles at the nearest stop: full, half, or put away. A quick flick carries on to the next stop. A tap on the handle still toggles full and half. | E2E |
 | M10 | Tap into the input to type; then, typing, tap an example (a cited moment) in the answer | While the keyboard is up the sheet takes all the height above it. Tapping the example puts the keyboard away first, then the sheet drops to half with the line visible above it. | E2E |
+| M11 | On a phone, select text on the page, then tap the pill | The pill reads "Ask Aria AI about “…”". Tapping it opens the sheet with the quote above the input and questions about it, without the keyboard. | E2E |

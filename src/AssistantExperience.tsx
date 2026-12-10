@@ -465,6 +465,20 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     announce(`New conversation. “${conversation.title}” is in your conversation history.`);
   }
 
+  // Selected text, attached above the input. It opens the assistant without the keyboard on a phone:
+  // the next step is usually one of the suggested questions about it, not typing.
+  function attachSelection(selected: Extract<AskContext, { kind: "quote" }>) {
+    startFreshForSelection();
+    setQuote(selected);
+    setTouchSelection(null);
+    if (!isOpen) actions.setForm("inline");
+    focusInput(inputRef.current);
+    announce(`Quoted “${selected.text}”. Ask ${ASSISTANT_NAME} about it.`);
+  }
+
+  // Touch: text selected on the page, offered by the pill (the browser's own menu is by the selection).
+  const [touchSelection, setTouchSelection] = useState<Extract<AskContext, { kind: "quote" }> | null>(null);
+
   function startNewConversation() {
     actions.newConversation();
     setHistoryOpen(false);
@@ -685,8 +699,8 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
         isOpen={isOpen}
         isLive={isAnswering}
         hasConversation={!!conversation && !movedPage}
-        hint={pageHint(route)}
-        status={pillStatus}
+        hint={touchSelection ? `Ask ${ASSISTANT_NAME} about “${touchSelection.text}”` : pageHint(route)}
+        status={touchSelection ? undefined : pillStatus}
         suggestion={inputSuggestion}
         quote={isOpen ? quote : null}
         onRemoveQuote={() => {
@@ -708,6 +722,12 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
         onStop={stopAnswer}
         onOpen={(reason) => {
           if (isOpen) return;
+          // The pill was offering the selected text: open with it attached.
+          if (touchSelection) {
+            window.getSelection()?.removeAllRanges();
+            attachSelection(touchSelection);
+            return;
+          }
           // Tabbing through only previews suggestions; reopening a conversation needs a click or the button.
           if (reason === "focus" && conversation) return;
           // The pill promised help with this page. If the conversation belongs to another page, start fresh
@@ -729,12 +749,12 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
           startFreshForSelection();
           ask(prompt, selected);
         }}
-        onAttach={(selected) => {
-          startFreshForSelection();
-          setQuote(selected);
-          if (!isOpen) actions.setForm("inline");
-          inputRef.current?.focus({ preventScroll: true });
-          announce(`Quoted “${selected.text}”. Ask ${ASSISTANT_NAME} about it.`);
+        onAttach={attachSelection}
+        onTouchSelection={(selected) => {
+          if (!selected) return setTouchSelection(null);
+          // Open already: the selection goes straight above the input. Otherwise the pill offers it.
+          if (isOpen) attachSelection(selected);
+          else setTouchSelection(selected);
         }}
       />
     </div>
