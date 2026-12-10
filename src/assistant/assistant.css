@@ -531,6 +531,18 @@
 .thread-more svg { width: 14px; height: 14px; }
 .thread-more:hover { background: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .thread-more { animation: none; } }
+/* Phones: the text is the thing to read, so the cue is a small round arrow tucked in the corner, not a
+ * labelled pill over the middle of the answer. */
+@media (max-width: 760px), (pointer: coarse) {
+  .thread-more {
+    left: auto; right: 0.75rem; bottom: 0.5rem; transform: none;
+    width: 2.5rem; height: 2.5rem; padding: 0; justify-content: center;
+    background: color-mix(in oklch, var(--background) 88%, transparent);
+    backdrop-filter: blur(6px); box-shadow: var(--shadow-sm);
+  }
+  .thread-more svg { width: 16px; height: 16px; }
+  .thread-more-label { display: none; }
+}
 
 /* ---------- Answer feedback ---------- */
 .feedback-buttons { display: flex; align-items: center; gap: 0.125rem; margin-right: -0.375rem; }

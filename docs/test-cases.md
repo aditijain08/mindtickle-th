@@ -83,3 +83,4 @@ Run the automated cases:
 | M4 | Check tap targets and sideways scrolling | Every control is at least 40px wide (the full-width sheet handle is excepted). The page never scrolls sideways. | E2E |
 | M5 | Use a real iPhone with the on-screen keyboard | The pill and sheet stay above the keyboard. | Manual |
 | M6 | Select text by long-press on a touch screen | Aria AI's menu doesn't fight the system's own selection menu. | Manual |
+| M7 | Tap the pill, a suggestion, then the pill again; then tap the open input | Only the last tap focuses the input (and raises the keyboard). After asking, a typed question's keyboard goes away so the answer can be read. | E2E |

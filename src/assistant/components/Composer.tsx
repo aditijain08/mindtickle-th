@@ -3,6 +3,7 @@ import { useDictation, type DictationEvent } from "../useDictation";
 import { Icons } from "../../icons";
 import { ASSISTANT_NAME } from "../brand";
 import type { AskContext } from "../types";
+import { isTouch } from "../touch";
 
 type ComposerProps = {
   isOpen: boolean;
@@ -76,7 +77,7 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
     const input = document.getElementById("assistant-prompt") as HTMLInputElement | null;
     const active = document.activeElement;
     const stayedHere = !active || active === document.body || !!input?.form?.contains(active) || !!active.closest(".composer-context");
-    if (!stayedHere) return;
+    if (!stayedHere || isTouch()) return; // spoken, not typed: no on-screen keyboard
     input?.focus({ preventScroll: true });
     input?.setSelectionRange(input.value.length, input.value.length);
   }
@@ -108,6 +109,8 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
     const text = typed ? `${restore.text} ${typed}` : restore.text;
     setDraft(text);
     const input = document.getElementById("assistant-prompt") as HTMLInputElement | null;
+    // On touch the keyboard waits for a tap on the input (the question is there, ready to send or edit).
+    if (isTouch()) return;
     requestAnimationFrame(() => {
       input?.focus({ preventScroll: true });
       input?.setSelectionRange(text.length, text.length);
@@ -172,7 +175,7 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
                 data-tooltip="Remove quote"
                 onClick={() => {
                   onRemoveQuote();
-                  document.getElementById("assistant-prompt")?.focus({ preventScroll: true });
+                  if (!isTouch()) document.getElementById("assistant-prompt")?.focus({ preventScroll: true });
                 }}
               >
                 <Icons.close aria-hidden="true" />
@@ -216,6 +219,11 @@ export const Composer = forwardRef<HTMLInputElement, ComposerProps>(function Com
         onPointerDown={() => {
           clickOpened.current = !isOpen;
           onOpen("click");
+        }}
+        onTouchEnd={(event) => {
+          // On touch, the tap that opens the pill only shows the conversation: no keyboard over the answer.
+          // A tap on the open input is the one that types.
+          if (clickOpened.current) event.preventDefault();
         }}
         onClick={(event) => {
           // Clicking into a waiting suggestion makes it editable, all selected: type to replace it, or edit it.

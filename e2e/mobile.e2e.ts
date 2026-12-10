@@ -64,4 +64,29 @@ test.describe("Phone", () => {
     expect(small).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
+
+  test("M7 the keyboard only comes up to type: tapping the pill, a suggestion or the pill again doesn't focus the input", async ({ page }) => {
+    await fresh(page);
+    const input = page.locator(INPUT);
+    const typing = () => page.evaluate((selector) => document.activeElement === document.querySelector(selector), INPUT);
+    // Tapping the pill opens the suggestions, with no keyboard over them.
+    await input.tap();
+    await expect(page.locator(".assistant")).toHaveAttribute("data-sheet", "half");
+    expect(await typing()).toBe(false);
+    // Tapping a suggestion asks it; the answer is read, not typed over.
+    await page.locator(".suggestion").first().tap();
+    await expect(page.locator(".assistant")).toHaveAttribute("data-sheet", "full");
+    expect(await typing()).toBe(false);
+    await waitForAnswer(page);
+    // Minimised, then the pill tapped again: the conversation comes back, still no keyboard.
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".assistant")).toHaveAttribute("data-form", "collapsed");
+    await input.tap();
+    await expect(page.locator(".assistant")).toHaveAttribute("data-open", "true");
+    expect(await typing()).toBe(false);
+    // A tap on the open input is the one that types.
+    await input.tap();
+    expect(await typing()).toBe(true);
+  });
 });

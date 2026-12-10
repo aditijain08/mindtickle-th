@@ -18,6 +18,7 @@ import { currentConversation, isLive } from "./assistant/reducer";
 import type { AskContext, EvidenceSource, Feedback, Form, SheetSize, Turn } from "./assistant/types";
 import { useKeyboardInset } from "./assistant/useKeyboardInset";
 import { NARROW_QUERY, prefersReducedMotion, scrollBehavior, useMediaQuery } from "./assistant/usePrefersReducedMotion";
+import { focusInput, isTouch } from "./assistant/touch";
 import "./assistant/assistant.css";
 import type { Route } from "./shell/router";
 
@@ -163,7 +164,10 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     if (!isModal) return;
     const background = [...document.querySelectorAll<HTMLElement>(".sidebar, .main")];
     background.forEach((element) => (element.inert = true));
-    if (!rootRef.current?.contains(document.activeElement)) inputRef.current?.focus({ preventScroll: true });
+    if (!rootRef.current?.contains(document.activeElement)) {
+      if (isTouch()) (document.activeElement as HTMLElement | null)?.blur(); // no keyboard until Jordan taps the input
+      else inputRef.current?.focus({ preventScroll: true });
+    }
     return () => background.forEach((element) => (element.inert = false));
   }, [isModal]);
 
@@ -217,7 +221,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     setQuote(null); // a quote is only sent while it can be seen above the input
     setSheetSize("full");
     setHistoryOpen(false);
-    inputRef.current?.focus({ preventScroll: true });
+    focusInput(inputRef.current);
     announce(`${ASSISTANT_NAME} minimized. Your conversation is kept.`);
   }
 
@@ -331,7 +335,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     } else {
       announce("Stopped. The answer so far is kept. Press Enter to ask again.");
     }
-    inputRef.current?.focus({ preventScroll: true });
+    focusInput(inputRef.current);
   }
 
   function ask(prompt: string, about: AskContext | null | undefined = contextFor(prompt), askedOn: Route = route) {
@@ -339,7 +343,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     setQuote(null);
     void actions.ask(prompt, askedOn, about);
     // Focus rule: after asking, Jordan stays in the input to type a follow-up.
-    inputRef.current?.focus({ preventScroll: true });
+    focusInput(inputRef.current);
   }
 
   /**
@@ -421,14 +425,14 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     actions.newConversation();
     setHistoryOpen(false);
     setSheetSize("full");
-    inputRef.current?.focus({ preventScroll: true });
+    focusInput(inputRef.current);
     announce("New conversation.");
   }
 
   function openConversation(id: string) {
     setHistoryOpen(false);
     // Focus rule: after choosing, Jordan lands in the input, ready to continue that thread.
-    inputRef.current?.focus({ preventScroll: true });
+    focusInput(inputRef.current);
     if (id === conversation?.id) return;
     const leftAnswering = isAnswering ? conversation?.title : undefined;
     actions.openConversation(id);
@@ -603,7 +607,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
                   if (conversations.length === 1) {
                     // That was the last one: the dropdown goes, back to the start screen, ready to ask.
                     setHistoryOpen(false);
-                    inputRef.current?.focus({ preventScroll: true });
+                    focusInput(inputRef.current);
                   }
                   announce(`Deleted “${title}”.`);
                 }}
@@ -662,7 +666,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
           const fresh = !!conversation && movedPage;
           if (fresh) actions.newConversation();
           actions.setForm("inline");
-          if (reason === "click") inputRef.current?.focus({ preventScroll: true });
+          if (reason === "click") focusInput(inputRef.current);
           if (fresh) announce(`New conversation for this page. “${conversation.title}” is in your conversation history.`);
           else if (conversation) announce(`Showing your conversation, “${conversation.title}”.`);
         }}

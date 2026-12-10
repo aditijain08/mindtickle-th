@@ -129,9 +129,9 @@ export function Thread({ turns, isOpen, onAsk, onOpenSource, onFeedback, inputSu
         })}
       </div>
       {moreBelow ? (
-        <button className="thread-more" type="button" tabIndex={-1} onClick={showMore}>
+        <button className="thread-more" type="button" tabIndex={-1} aria-label="More below" onClick={showMore}>
           <Icons.chevronDown aria-hidden="true" />
-          More below
+          <span className="thread-more-label">More below</span>
         </button>
       ) : null}
     </div>
