@@ -855,6 +855,8 @@
 @media (pointer: coarse) {
   .assistant-composer input,
   .assistant[data-open="false"] .assistant-composer input { font-size: 1rem; }
+  /* The conversation reads at the input's size (16px), so typing and reading look the same on a phone. */
+  .answer-text, .turn-prompt { font-size: 1rem; }
   .assistant .icon-button { min-width: 2.5rem; min-height: 2.5rem; }
   .icon-button.feedback-button { width: 2.5rem; height: 2.5rem; }
   .thinking-toggle, .sources-toggle { min-height: 2.5rem; }
