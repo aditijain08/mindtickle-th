@@ -160,7 +160,8 @@
   resize: none; field-sizing: content; overflow-y: auto;
   min-height: var(--composer-h); max-height: calc(3 * 1.5rem + var(--composer-h) - 1.5rem);
 }
-.assistant-composer textarea::placeholder { color: var(--text-secondary); opacity: 1; }
+/* The hint (or waiting suggestion) is faded, so it doesn't read as typed text. */
+.assistant-composer textarea::placeholder { color: color-mix(in oklch, var(--text-secondary) 62%, transparent); opacity: 1; }
 /* The mark and buttons line up with the last line as the box grows. */
 .assistant-composer > .composer-mark-wrap { margin-bottom: calc((var(--composer-h) - 16px) / 2); }
 .assistant-composer > .icon-button { margin-bottom: calc((var(--composer-h) - 2.25rem) / 2); }
@@ -458,13 +459,17 @@
     z-index: calc(var(--z-hover-card) + 3);
     /* Lifted above an iOS keyboard (see useKeyboardInset), and never taller than what is left above it. */
     left: 0; right: 0; bottom: var(--keyboard-inset, 0px); width: auto; transform: none;
-    height: min(var(--sheet-h), calc(var(--visible-h, 100dvh - var(--keyboard-inset, 0px)) - 1rem)); max-height: none;
+    height: min(var(--sheet-h), calc(100dvh - var(--keyboard-inset, 0px) - 1rem)); max-height: none;
     border-radius: 1.25rem 1.25rem 0 0;
     overflow: clip; /* what is inside keeps to the rounded top corners */
     box-shadow: 0 0 0 1px var(--border), 0 -12px 32px -12px oklch(0.17 0 0 / 0.18);
     padding-bottom: env(safe-area-inset-bottom);
     transition: height var(--duration-panel) var(--ease-out);
     animation: assistant-sheet-up var(--duration-panel) var(--ease-out);
+  }
+  /* Typing: the sheet fills exactly what is visible above the keyboard (see useKeyboardInset). */
+  :root[data-typing] .assistant[data-form="sheet"] {
+    top: calc(var(--visible-top) + 0.75rem); bottom: auto; height: calc(var(--visible-h) - 0.75rem);
   }
   .assistant[data-sheet="full"] { --sheet-h: 92dvh; }
   .assistant[data-sheet="half"] { --sheet-h: 48dvh; }

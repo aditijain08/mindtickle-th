@@ -93,3 +93,4 @@ Run the automated cases:
 | M14 | On a phone, select text, then tap "Ask Aria AI" above the pill | The sheet opens with the quote above the input and questions about it to tap, without the keyboard. | E2E |
 | M15 | On a phone, tap a citation low in an answer | The keyboard (if up) goes, the sheet drops to half, and the conversation scrolls so the tapped citation is still in view. | E2E |
 | M16 | On a real iPhone, tap into the input to type | The sheet fits the part of the screen above the keyboard: its header and content stay in view (iOS scrolls the page under the keyboard). | Manual |
+| M17 | On a phone, before asking anything, drag the half sheet up, then down | It goes to full height and back, like a sheet with a conversation. | E2E |

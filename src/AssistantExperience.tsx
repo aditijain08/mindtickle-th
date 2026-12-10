@@ -74,7 +74,10 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
       document.removeEventListener("focusout", update);
     };
   }, []);
-  const sheetSize: SheetSize = typingOnTouch ? "full" : conversation ? chosenSheetSize : "half";
+  // Before a conversation the sheet opens at half (the suggestions fit), and can be dragged to full like any other.
+  const [emptySheetSize, setEmptySheetSize] = useState<SheetSize>("half");
+  const sheetSize: SheetSize = typingOnTouch ? "full" : conversation ? chosenSheetSize : emptySheetSize;
+  const chooseSheetSize = (size: SheetSize) => (conversation ? setSheetSize(size) : setEmptySheetSize(size));
   const isModal = isSheet && sheetSize === "full";
   const turns = conversation?.turns ?? [];
   const lastTurn = turns[turns.length - 1];
@@ -249,13 +252,13 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
   const sheetDrag = useSheetDrag({
     rootRef,
     enabled: isSheet,
-    canBeFull: !!conversation,
+    canBeFull: true,
     onSettle: (stop) => {
       // Dragged down: the keyboard goes too (it would otherwise hold the sheet at full height).
       if (stop !== "full") inputRef.current?.blur();
       if (stop === "collapsed") collapse();
       else if (stop !== sheetSize) {
-        setSheetSize(stop);
+        chooseSheetSize(stop);
         announce(stop === "full" ? `${ASSISTANT_NAME} at full height.` : `${ASSISTANT_NAME} at half height.`);
       }
     },
@@ -264,6 +267,7 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
     actions.setForm("collapsed");
     setQuote(null); // a quote is only sent while it can be seen above the input
     setSheetSize("full");
+    setEmptySheetSize("half");
     setHistoryOpen(false);
     focusInput(inputRef.current);
     announce(`${ASSISTANT_NAME} minimized. Your conversation is kept.`);
@@ -679,22 +683,14 @@ export function AssistantExperience({ route }: AssistantExperienceProps) {
           )
         : null}
       {isSheet ? (
-        // Always there on the sheet: it says the sheet can be dragged. Before a conversation there is no full
-        // height, so tapping it puts the sheet away.
+        // Always there on the sheet: it says the sheet can be dragged. A tap toggles half and full height.
         <button
           className="sheet-handle"
           type="button"
-          aria-label={
-            !conversation
-              ? `Minimize ${ASSISTANT_NAME}`
-              : sheetSize === "full"
-                ? `Shrink ${ASSISTANT_NAME} to half height`
-                : `Expand ${ASSISTANT_NAME} to full height`
-          }
+          aria-label={sheetSize === "full" ? `Shrink ${ASSISTANT_NAME} to half height` : `Expand ${ASSISTANT_NAME} to full height`}
           onClick={() => {
             if (sheetDrag.consumeDrag()) return; // the end of a drag, not a tap
-            if (!conversation) collapse();
-            else setSheetSize((size) => (size === "full" ? "half" : "full"));
+            chooseSheetSize(sheetSize === "full" ? "half" : "full");
           }}
         >
           <span aria-hidden="true" />

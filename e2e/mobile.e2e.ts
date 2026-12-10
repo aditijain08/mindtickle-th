@@ -262,4 +262,23 @@ test.describe("Phone", () => {
       })
       .toBe(true);
   });
+
+  test("M17 before any question, the half sheet drags up to full and back", async ({ page }) => {
+    await fresh(page);
+    const sheet = page.locator(".assistant");
+    await page.locator(INPUT).tap();
+    await expect(sheet).toHaveAttribute("data-sheet", "half");
+    const drag = async (dy: number) => {
+      await page.waitForTimeout(500);
+      const box = (await page.locator(".sheet-handle").boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + dy, { steps: 12 });
+      await page.mouse.up();
+    };
+    await drag(-page.viewportSize()!.height * 0.35);
+    await expect(sheet).toHaveAttribute("data-sheet", "full");
+    await drag(page.viewportSize()!.height * 0.3);
+    await expect(sheet).toHaveAttribute("data-sheet", "half");
+  });
 });
