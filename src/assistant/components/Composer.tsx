@@ -212,10 +212,14 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
       onSubmit={submit}
       onKeyDown={onEscape}
     >
-      {/* No mark in the input: only the closed pill's status (answering pulse, or a dot for a new answer). */}
-      {!isOpen && status ? (
-        <span className="composer-mark-wrap" data-dot={status.kind === "ready" || status.kind === "failed" ? status.kind : undefined}>
-          {status.kind === "answering" ? <span className="composer-pulse" aria-hidden="true" /> : null}
+      {/* The mark is the closed pill's (it says this is Aria AI); open, the input is just for typing. */}
+      {!isOpen ? (
+        <span className="composer-mark-wrap" data-dot={status?.kind === "ready" || status?.kind === "failed" ? status.kind : undefined}>
+          {status?.kind === "answering" ? (
+            <span className="composer-pulse" aria-hidden="true" />
+          ) : (
+            <Icons.sparkles className="composer-mark" aria-hidden="true" />
+          )}
         </span>
       ) : null}
       <label className="sr-only" htmlFor="assistant-prompt">

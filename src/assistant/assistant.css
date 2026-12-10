@@ -179,7 +179,7 @@
 .assistant[data-open="false"]:focus-within,
 .assistant[data-open="false"]:has(.assistant-composer[data-has-draft]),
 .assistant[data-open="false"]:has(.assistant-composer[data-listening]) { width: min(var(--assistant-w), calc(100vw - var(--sidebar-w) - 3rem)); }
-.assistant[data-open="false"] .assistant-composer { --composer-h: 2.75rem; padding-left: 1rem; }
+.assistant[data-open="false"] .assistant-composer { --composer-h: 2.75rem; padding-left: 0.875rem; }
 .assistant[data-open="false"] .assistant-composer textarea { font-size: 0.9375rem; }
 .assistant[data-open="false"] .assistant-composer:not(:focus-within):not([data-has-draft]):not([data-listening]) > .icon-button { display: none; }
 .icon-button.primary:disabled { background: var(--muted); color: var(--text-secondary); cursor: default; }
